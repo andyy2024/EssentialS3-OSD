@@ -7,7 +7,7 @@ namespace ScreenSwap
     static class Program
     {
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             bool firstInstance;
             using (new Mutex(true, @"Local\ScreenSwap.SingleInstance", out firstInstance))
@@ -15,7 +15,8 @@ namespace ScreenSwap
                 if (!firstInstance) return; // already running in the tray
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new TrayApp());
+                bool showPanel = Array.Exists(args, a => a.Equals("--panel", StringComparison.OrdinalIgnoreCase));
+                Application.Run(new TrayApp(showPanel));
             }
         }
     }

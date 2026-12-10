@@ -16,6 +16,9 @@ namespace ScreenSwap
         public string LabelB = "HDMI 2";
         public string Hotkey = "Ctrl+Alt+S";
 
+        /// <summary>What a left-click on the tray icon does: "panel" (monitor controls) or "switch".</summary>
+        public string LeftClick = "panel";
+
         /// <summary>The input this PC is plugged into. Learned automatically; -1 = not known yet.</summary>
         public int ThisPcInput = -1;
 
@@ -59,6 +62,7 @@ namespace ScreenSwap
                     case "inputb": s.InputB = ParseCode(val, s.InputB); break;
                     case "labelb": s.LabelB = val; break;
                     case "hotkey": s.Hotkey = val; break;
+                    case "leftclick": s.LeftClick = val; break;
                     case "thispcinput": s.ThisPcInput = ParseCode(val, -1); break;
                 }
             }
@@ -79,6 +83,8 @@ namespace ScreenSwap
             sb.AppendLine("LabelB=" + LabelB);
             sb.AppendLine("# Examples: Ctrl+Alt+S, Ctrl+Shift+F12, Win+Alt+1");
             sb.AppendLine("Hotkey=" + Hotkey);
+            sb.AppendLine("# Left-click on the tray icon: panel (monitor controls) or switch (switch right away)");
+            sb.AppendLine("LeftClick=" + LeftClick);
             sb.AppendLine("# Learned automatically: the input this PC is connected to.");
             sb.AppendLine("ThisPcInput=" + ThisPcInput);
             File.WriteAllText(FilePath, sb.ToString());

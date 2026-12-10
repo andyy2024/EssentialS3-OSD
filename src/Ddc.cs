@@ -41,8 +41,16 @@ namespace ScreenSwap
         [DllImport("dxva2.dll", SetLastError = true)]
         static extern bool DestroyPhysicalMonitors(uint count, PHYSICAL_MONITOR[] monitors);
 
+        // DDC/CI is one slow serial bus per monitor: never let two threads talk to it at once.
+        static readonly object BusLock = new object();
+
         /// <summary>Opens every physical monitor, hands the handles to <paramref name="work"/>, then closes them.</summary>
         static void WithMonitors(Action<List<IntPtr>> work)
+        {
+            lock (BusLock) WithMonitorsUnlocked(work);
+        }
+
+        static void WithMonitorsUnlocked(Action<List<IntPtr>> work)
         {
             var hmons = new List<IntPtr>();
             MonitorEnumProc callback = (h, dc, r, d) => { hmons.Add(h); return true; };
@@ -72,15 +80,65 @@ namespace ScreenSwap
 
         static int TryRead(IntPtr handle)
         {
+            int cur, max;
+            return TryRead(handle, VcpInputSource, out cur, out max) ? (cur & 0xFF) : -1;
+        }
+
+        static bool TryRead(IntPtr handle, byte code, out int current, out int maximum)
+        {
             // DDC/CI is a slow, sometimes flaky bus: retry a couple of times.
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 uint cur, max;
-                if (GetVCPFeatureAndVCPFeatureReply(handle, VcpInputSource, IntPtr.Zero, out cur, out max))
-                    return (int)(cur & 0xFF);
+                if (GetVCPFeatureAndVCPFeatureReply(handle, code, IntPtr.Zero, out cur, out max))
+                {
+                    current = (int)cur;
+                    maximum = (int)max;
+                    return true;
+                }
                 Thread.Sleep(40);
             }
-            return -1;
+            current = maximum = -1;
+            return false;
+        }
+
+        /// <summary>
+        /// Reads several VCP codes from the first monitor that answers.
+        /// Returns code -> {current, max}; codes that didn't answer are missing. Empty if no monitor answers.
+        /// </summary>
+        public static Dictionary<byte, int[]> ReadMany(params byte[] codes)
+        {
+            var result = new Dictionary<byte, int[]>();
+            WithMonitors(handles =>
+            {
+                foreach (var h in handles)
+                {
+                    if (TryRead(h) < 0) continue; // not answering (e.g. showing the other PC)
+                    foreach (var code in codes)
+                    {
+                        int cur, max;
+                        if (TryRead(h, code, out cur, out max)) result[code] = new[] { cur, max };
+                    }
+                    return;
+                }
+            });
+            return result;
+        }
+
+        /// <summary>Writes a VCP code on the first monitor that answers. False if none answers or it refuses.</summary>
+        public static bool Write(byte code, int value)
+        {
+            bool ok = false;
+            WithMonitors(handles =>
+            {
+                foreach (var h in handles)
+                {
+                    if (TryRead(h) < 0) continue;
+                    ok = SetVCPFeature(h, code, (uint)value);
+                    return;
+                }
+            });
+            return ok;
         }
 
         /// <summary>

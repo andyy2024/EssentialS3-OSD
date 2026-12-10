@@ -21,14 +21,19 @@ namespace ScreenSwap
         readonly ContextMenuStrip menu;
         readonly ToolStripMenuItem switchItem, showAItem, showBItem, thisPcItem, startupItem;
         readonly Hotkey hotkey;
+        readonly DdcWorker worker;
+        readonly ControlPanel panel;
         Settings settings;
         IntPtr iconHandle = IntPtr.Zero;
         DateTime lastSwitch = DateTime.MinValue;
         DateTime lastHoverRefresh = DateTime.MinValue;
 
-        public TrayApp()
+        public TrayApp(bool showPanel)
         {
             settings = Settings.Load();
+            worker = new DdcWorker();
+            panel = new ControlPanel(worker, () => settings);
+            panel.SwitchRequested += delegate { Toggle(); };
 
             menu = new ContextMenuStrip();
             switchItem = new ToolStripMenuItem("Switch screen", null, delegate { Toggle(); });
@@ -38,6 +43,7 @@ namespace ScreenSwap
             thisPcItem = new ToolStripMenuItem("") { Enabled = false };
             startupItem = new ToolStripMenuItem("Start with Windows", null, delegate { ToggleStartup(); });
             menu.Items.Add(switchItem);
+            menu.Items.Add(new ToolStripMenuItem("Monitor controls...", null, delegate { ShowPanel(); }));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(showAItem);
             menu.Items.Add(showBItem);
@@ -49,7 +55,12 @@ namespace ScreenSwap
             menu.Opening += delegate { RefreshAll(); };
 
             tray = new NotifyIcon { ContextMenuStrip = menu, Visible = true };
-            tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) Toggle(); };
+            tray.MouseClick += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                if (string.Equals(settings.LeftClick, "switch", StringComparison.OrdinalIgnoreCase)) Toggle();
+                else TogglePanel();
+            };
             tray.MouseMove += delegate { RefreshOnHover(); };
 
             hotkey = new Hotkey();
@@ -58,10 +69,31 @@ namespace ScreenSwap
 
             RefreshAll();
 
+            // --panel opens the monitor controls right away (handy for a desktop shortcut).
+            if (showPanel)
+            {
+                var timer = new Timer { Interval = 300 };
+                timer.Tick += delegate { timer.Dispose(); ShowPanel(); };
+                timer.Start();
+            }
+
             if (settings.IsNew)
                 tray.ShowBalloonTip(5000, "Screen Swap is running",
                     "Click this icon or press " + settings.Hotkey + " to switch the monitor to the other PC.",
                     ToolTipIcon.Info);
+        }
+
+        void TogglePanel()
+        {
+            if (panel.Visible) { panel.Hide(); return; }
+            // Clicking the icon while the panel is open first hides it (it loses focus): don't reopen it.
+            if ((DateTime.Now - panel.HiddenAt).TotalMilliseconds < 400) return;
+            ShowPanel();
+        }
+
+        void ShowPanel()
+        {
+            panel.ShowNear(Cursor.Position);
         }
 
         void RegisterHotkey()
@@ -224,6 +256,8 @@ namespace ScreenSwap
         protected override void ExitThreadCore()
         {
             hotkey.Dispose();
+            worker.Dispose();
+            panel.Dispose();
             tray.Visible = false;
             tray.Dispose();
             if (iconHandle != IntPtr.Zero) DestroyIcon(iconHandle);
