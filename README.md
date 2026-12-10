@@ -55,6 +55,11 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 Output: `dist\ScreenSwap.exe`.
 
+Other tools:
+- `tools\make-icon.ps1` regenerates `assets\icon.ico` (the app icon is drawn in code).
+- `tools\vcp-scan.ps1` lists every DDC/CI setting your monitor answers (read-only), useful for
+  finding input codes or other controls.
+
 ## Troubleshooting
 
 - **"The monitor isn't answering"**: turn on **DDC/CI** in the monitor's on-screen menu

@@ -14,6 +14,7 @@ $sources = Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object {
 & $csc /nologo /target:winexe /optimize+ /platform:anycpu `
     "/out:$(Join-Path $dist 'ScreenSwap.exe')" `
     "/win32manifest:$(Join-Path $root 'src\app.manifest')" `
+    "/win32icon:$(Join-Path $root 'assets\icon.ico')" `
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
     $sources
 if ($LASTEXITCODE -ne 0) { throw "Build failed (exit code $LASTEXITCODE)" }
