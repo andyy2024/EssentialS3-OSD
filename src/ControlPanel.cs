@@ -7,11 +7,23 @@ using System.Windows.Forms;
 
 namespace ScreenSwap
 {
-    /// <summary>Pop-up panel shown from the tray: switch button, brightness, contrast, Eye Saver.</summary>
+    /// <summary>
+    /// Pop-up panel shown from the tray: switch button plus the monitor's picture settings.
+    /// Codes were mapped on a Samsung S3 (LS24F32xG); see README for the table.
+    /// </summary>
     class ControlPanel : Form
     {
-        // DDC/CI VCP codes. 0x10/0x12 are MCCS standard; 0x0A is where Samsung exposes Eye Saver Mode.
-        const byte VcpInput = 0x60, VcpBrightness = 0x10, VcpContrast = 0x12, VcpEyeSaver = 0x0A;
+        const byte VcpInput = 0x60, VcpPictureMode = 0x2D, VcpBrightness = 0x10, VcpContrast = 0x12,
+                   VcpSharpness = 0x87, VcpEyeSaver = 0x0A, VcpColorTone = 0x14,
+                   VcpRed = 0x16, VcpGreen = 0x18, VcpBlue = 0x1A, VcpScreenRatio = 0xDB;
+
+        static readonly byte[] AllCodes = { VcpInput, VcpPictureMode, VcpBrightness, VcpContrast, VcpSharpness,
+                                            VcpEyeSaver, VcpColorTone, VcpRed, VcpGreen, VcpBlue, VcpScreenRatio };
+
+        static readonly string[] PictureModes = { "Entertain", "Graphic", "Eco", "Game Standard", "RPG", "RTS", "FPS", "Sports", "Original", "Custom" };
+        static readonly string[] ColorTones = { "Cool", "Standard", "Warm 1", "Warm 2" };
+        static readonly string[] EyeSaverLevels = { "Off", "Low", "High" };
+        static readonly string[] ScreenRatios = { "Auto", "Wide" };
 
         [DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
@@ -19,15 +31,29 @@ namespace ScreenSwap
         [DllImport("user32.dll")]
         static extern bool SetForegroundWindow(IntPtr hwnd);
 
+        /// <summary>One labelled control: name on the left, value/status on the right, the control below.</summary>
+        class Row
+        {
+            public byte Code;
+            public Label Name, Value;
+            public Control Control;
+            public bool LockedByEyeSaver;
+            public int Offset;      // sliders: shown value = raw - Offset (R/G/B use 50 so the menu's -50..+50 matches)
+            public bool Advanced;   // only visible when "Advanced" is expanded
+        }
+
         readonly DdcWorker worker;
         readonly Func<Settings> getSettings;
         readonly float k; // DPI scale
         Theme theme;
 
-        readonly Label title, status, brightLabel, brightValue, contrastLabel, contrastValue, eyeLabel, hint;
+        readonly Label title, status, hint, advancedToggle;
         readonly FlatButton switchButton;
-        readonly FlatSlider bright, contrast;
-        readonly Segmented eye;
+        readonly List<Row> rows = new List<Row>();
+        readonly Row pictureRow, eyeRow;
+        readonly Dropdown pictureMode;
+        bool advancedOpen;
+        bool anchoredBottom = true;
         int readGeneration;
 
         public event EventHandler SwitchRequested;
@@ -59,58 +85,126 @@ namespace ScreenSwap
                 var h = SwitchRequested;
                 if (h != null) h(this, EventArgs.Empty);
             };
+            Controls.AddRange(new Control[] { title, status, switchButton });
 
-            brightLabel = NewLabel("Brightness", Font);
-            brightValue = NewLabel("", Font);
-            brightValue.TextAlign = ContentAlignment.MiddleRight;
-            bright = new FlatSlider();
-            bright.UserChanged += delegate { brightValue.Text = bright.Value.ToString(); worker.Write(VcpBrightness, bright.Value); };
+            pictureMode = new Dropdown { Items = PictureModes, Font = Font };
+            pictureMode.UserChanged += delegate { WriteAndRefresh(VcpPictureMode, pictureMode.SelectedIndex); };
+            pictureMode.Menu.Closed += delegate { if (Visible && ActiveForm != this) Activate(); };
+            pictureRow = AddRow(VcpPictureMode, "Picture mode", pictureMode, true, 0, false);
 
-            contrastLabel = NewLabel("Contrast", Font);
-            contrastValue = NewLabel("", Font);
-            contrastValue.TextAlign = ContentAlignment.MiddleRight;
-            contrast = new FlatSlider();
-            contrast.UserChanged += delegate { contrastValue.Text = contrast.Value.ToString(); worker.Write(VcpContrast, contrast.Value); };
+            AddSlider(VcpBrightness, "Brightness", true, 0, false);
+            AddSlider(VcpContrast, "Contrast", false, 0, false);
+            AddSlider(VcpSharpness, "Sharpness", false, 0, false);
 
-            eyeLabel = NewLabel("Eye Saver", Font);
-            eye = new Segmented { Items = new[] { "Off", "Low", "High" }, Font = Font };
-            eye.UserChanged += delegate { OnEyeSaverChanged(eye.SelectedIndex); };
+            var eye = new Segmented { Items = EyeSaverLevels, Font = Font };
+            eye.UserChanged += delegate { WriteAndRefresh(VcpEyeSaver, eye.SelectedIndex); };
+            eyeRow = AddRow(VcpEyeSaver, "Eye Saver", eye, false, 0, false);
+
+            var tone = new Segmented { Items = ColorTones, Font = Font };
+            tone.UserChanged += delegate { worker.Write(VcpColorTone, tone.SelectedIndex); };
+            AddRow(VcpColorTone, "Color tone", tone, true, 0, false);
+
+            advancedToggle = NewLabel("", Font);
+            advancedToggle.Cursor = Cursors.Hand;
+            advancedToggle.Click += delegate { ToggleAdvanced(); };
+            Controls.Add(advancedToggle);
+
+            AddSlider(VcpRed, "Red", true, 50, true);
+            AddSlider(VcpGreen, "Green", true, 50, true);
+            AddSlider(VcpBlue, "Blue", true, 50, true);
+
+            var ratio = new Segmented { Items = ScreenRatios, Font = Font };
+            ratio.UserChanged += delegate { worker.Write(VcpScreenRatio, ratio.SelectedIndex); };
+            AddRow(VcpScreenRatio, "Screen ratio", ratio, false, 0, true);
 
             hint = NewLabel("", new Font("Segoe UI", 8.25f));
+            Controls.Add(hint);
 
-            Controls.AddRange(new Control[] { title, status, switchButton, brightLabel, brightValue, bright,
-                                              contrastLabel, contrastValue, contrast, eyeLabel, eye, hint });
             DoLayout();
-            SetControlsEnabled(false);
+            foreach (var r in rows) r.Control.Enabled = false;
         }
 
-        static Label NewLabel(string text, Font font)
+        Label NewLabel(string text, Font font)
         {
             return new Label { Text = text, Font = font, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
+        }
+
+        Row AddRow(byte code, string name, Control control, bool lockedByEyeSaver, int offset, bool advanced)
+        {
+            var row = new Row
+            {
+                Code = code, Name = NewLabel(name, Font), Value = NewLabel("", Font), Control = control,
+                LockedByEyeSaver = lockedByEyeSaver, Offset = offset, Advanced = advanced
+            };
+            row.Value.TextAlign = ContentAlignment.MiddleRight;
+            Controls.AddRange(new Control[] { row.Name, row.Value, control });
+            rows.Add(row);
+            return row;
+        }
+
+        void AddSlider(byte code, string name, bool lockedByEyeSaver, int offset, bool advanced)
+        {
+            var slider = new FlatSlider();
+            var row = AddRow(code, name, slider, lockedByEyeSaver, offset, advanced);
+            slider.UserChanged += delegate
+            {
+                row.Value.Text = (slider.Value - row.Offset).ToString();
+                worker.Write(code, slider.Value);
+            };
         }
 
         int P(float v) { return (int)Math.Round(v * k); }
 
         void DoLayout()
         {
-            int w = 320, pad = 16, inner = w - pad * 2;
-            ClientSize = new Size(P(w), P(330));
+            const int w = 320, pad = 16, inner = w - pad * 2;
             title.Bounds = new Rectangle(P(pad), P(12), P(inner), P(24));
             status.Bounds = new Rectangle(P(pad), P(36), P(inner), P(20));
             switchButton.Bounds = new Rectangle(P(pad), P(64), P(inner), P(36));
+            int y = 112;
 
-            brightLabel.Bounds = new Rectangle(P(pad), P(116), P(inner / 2), P(20));
-            brightValue.Bounds = new Rectangle(P(pad + inner / 2), P(116), P(inner / 2), P(20));
-            bright.Bounds = new Rectangle(P(pad - 6), P(136), P(inner + 12), P(28));
+            foreach (var r in rows)
+            {
+                if (r.Advanced && r == rows.Find(x => x.Advanced))
+                {
+                    // The "Advanced" toggle sits right before the first advanced row.
+                    advancedToggle.Bounds = new Rectangle(P(pad), P(y), P(inner), P(24));
+                    advancedToggle.Text = (advancedOpen ? "▾  " : "▸  ") + "Advanced: white balance, screen ratio";
+                    y += 30;
+                }
+                bool visible = !r.Advanced || advancedOpen;
+                r.Name.Visible = r.Value.Visible = r.Control.Visible = visible;
+                if (!visible) continue;
 
-            contrastLabel.Bounds = new Rectangle(P(pad), P(172), P(inner / 2), P(20));
-            contrastValue.Bounds = new Rectangle(P(pad + inner / 2), P(172), P(inner / 2), P(20));
-            contrast.Bounds = new Rectangle(P(pad - 6), P(192), P(inner + 12), P(28));
+                r.Name.Bounds = new Rectangle(P(pad), P(y), P(inner / 2), P(20));
+                r.Value.Bounds = new Rectangle(P(pad + inner / 2), P(y), P(inner / 2), P(20));
+                y += 20;
+                if (r.Control is FlatSlider)
+                {
+                    r.Control.Bounds = new Rectangle(P(pad - 6), P(y), P(inner + 12), P(28));
+                    y += 34;
+                }
+                else
+                {
+                    r.Control.Bounds = new Rectangle(P(pad), P(y + 2), P(inner), P(32));
+                    y += 42;
+                }
+            }
 
-            eyeLabel.Bounds = new Rectangle(P(pad), P(228), P(inner), P(20));
-            eye.Bounds = new Rectangle(P(pad), P(250), P(inner), P(34));
+            hint.Bounds = new Rectangle(P(pad), P(y + 4), P(inner), P(20));
+            ClientSize = new Size(P(w), P(y + 34));
+        }
 
-            hint.Bounds = new Rectangle(P(pad), P(296), P(inner), P(20));
+        void ToggleAdvanced()
+        {
+            int oldBottom = Bottom;
+            advancedOpen = !advancedOpen;
+            SuspendLayout();
+            DoLayout();
+            ResumeLayout();
+            if (anchoredBottom) Top = oldBottom - Height;
+            var wa = Screen.FromControl(this).WorkingArea;
+            if (Top < wa.Top + P(12)) Top = wa.Top + P(12);
         }
 
         void ApplyTheme()
@@ -124,10 +218,8 @@ namespace ScreenSwap
                 var tc = c as ThemedControl;
                 if (tc != null) { tc.Theme = theme; tc.UiScale = k; tc.Invalidate(); }
             }
-            status.ForeColor = theme.SubText;
-            hint.ForeColor = theme.SubText;
-            brightValue.ForeColor = theme.SubText;
-            contrastValue.ForeColor = theme.SubText;
+            status.ForeColor = hint.ForeColor = advancedToggle.ForeColor = theme.SubText;
+            foreach (var r in rows) r.Value.ForeColor = theme.SubText;
         }
 
         protected override CreateParams CreateParams
@@ -155,24 +247,35 @@ namespace ScreenSwap
             hint.Text = "Tip: " + getSettings().Hotkey + " switches from anywhere";
             var wa = Screen.FromPoint(anchor).WorkingArea;
             int m = P(12);
+            anchoredBottom = anchor.Y > wa.Top + wa.Height / 2;
             int x = Math.Max(wa.Left + m, Math.Min(anchor.X - Width / 2, wa.Right - Width - m));
-            int y = anchor.Y > wa.Top + wa.Height / 2 ? wa.Bottom - Height - m : wa.Top + m;
-            Location = new Point(x, y);
+            int y = anchoredBottom ? wa.Bottom - Height - m : wa.Top + m;
+            Location = new Point(x, Math.Max(wa.Top + m, y));
             Show();
             Activate();
             SetForegroundWindow(Handle);
-            RefreshFromMonitor();
+            RefreshFromMonitor(0);
         }
 
-        public void RefreshFromMonitor()
+        /// <summary>Reads every setting (after <paramref name="delayMs"/>) and updates the controls.</summary>
+        public void RefreshFromMonitor(int delayMs)
         {
             int gen = ++readGeneration;
-            status.Text = "Reading the monitor...";
+            if (delayMs == 0) status.Text = "Reading the monitor...";
             worker.Run(() =>
             {
-                var values = Ddc.ReadMany(VcpInput, VcpBrightness, VcpContrast, VcpEyeSaver);
+                if (delayMs > 0) Thread.Sleep(delayMs);
+                if (gen != readGeneration) return;
+                var values = Ddc.ReadMany(AllCodes);
                 OnUi(() => { if (gen == readGeneration) Apply(values); });
             });
+        }
+
+        /// <summary>For settings that change other settings (Picture Mode, Eye Saver): write, then re-read everything.</summary>
+        void WriteAndRefresh(byte code, int value)
+        {
+            worker.Write(code, value);
+            RefreshFromMonitor(800);
         }
 
         void OnUi(MethodInvoker action)
@@ -192,8 +295,7 @@ namespace ScreenSwap
                 status.Text = "The monitor is showing the other PC";
                 switchButton.Text = "Bring the screen here";
                 switchButton.Enabled = s.ThisPcInput >= 0;
-                SetControlsEnabled(false);
-                brightValue.Text = contrastValue.Text = "";
+                foreach (var r in rows) { r.Control.Enabled = false; r.Value.Text = ""; }
                 return;
             }
 
@@ -203,73 +305,54 @@ namespace ScreenSwap
             switchButton.Text = "Switch to " + s.LabelFor(target);
             switchButton.Enabled = true;
 
-            ApplySlider(v, VcpBrightness, bright, brightValue);
-            ApplySlider(v, VcpContrast, contrast, contrastValue);
-
-            int[] e;
-            if (v.TryGetValue(VcpEyeSaver, out e) && e[1] > 0)
-            {
-                eye.Items = EyeSaverLabels(e[1]);
-                eye.SelectedIndex = e[0] <= e[1] ? e[0] : -1;
-                eye.Enabled = true;
-            }
-            else
-            {
-                eye.Enabled = false;
-            }
+            int[] eye;
+            bool eyeSaverOn = v.TryGetValue(VcpEyeSaver, out eye) && eye[0] > 0 && eye[0] <= eye[1];
+            foreach (var r in rows) ApplyRow(r, v, eyeSaverOn);
         }
 
-        static string[] EyeSaverLabels(int max)
+        void ApplyRow(Row r, Dictionary<byte, int[]> v, bool eyeSaverOn)
         {
-            if (max == 2) return new[] { "Off", "Low", "High" };
-            var labels = new string[max + 1];
-            labels[0] = "Off";
-            for (int i = 1; i <= max; i++) labels[i] = i.ToString();
-            return labels;
-        }
-
-        void ApplySlider(Dictionary<byte, int[]> v, byte code, FlatSlider slider, Label valueLabel)
-        {
-            int[] r;
-            if (!v.TryGetValue(code, out r) || r[1] <= 0)
+            int[] val;
+            if (!v.TryGetValue(r.Code, out val) || val[1] <= 0)
             {
-                slider.Enabled = false;
-                valueLabel.Text = "Not available";
+                r.Control.Enabled = false;
+                r.Value.Text = "Not available";
                 return;
             }
-            if (r[0] > r[1])
+            int cur = val[0], max = val[1];
+            // Samsung reports an out-of-range value (253) while a setting is greyed out. White balance is greyed
+            // by Eye Saver without reporting 253, so Eye Saver locks are also applied from what we know.
+            bool locked = cur > max || (eyeSaverOn && r.LockedByEyeSaver);
+
+            var slider = r.Control as FlatSlider;
+            var seg = r.Control as Segmented;
+            var drop = r.Control as Dropdown;
+            if (slider != null)
             {
-                // Samsung reports an out-of-range value (253) while a setting is greyed out, e.g. by Eye Saver.
-                slider.Enabled = false;
-                valueLabel.Text = code == VcpBrightness ? "Locked by Eye Saver" : "Locked";
-                return;
+                slider.Maximum = max;
+                if (cur <= max) slider.Value = cur;
+                r.Value.Text = cur <= max ? (cur - r.Offset).ToString() : "";
             }
-            slider.Maximum = r[1];
-            slider.Value = r[0];
-            slider.Enabled = true;
-            valueLabel.Text = r[0].ToString();
-        }
-
-        void OnEyeSaverChanged(int level)
-        {
-            worker.Write(VcpEyeSaver, level);
-            // Eye Saver locks/unlocks brightness: re-read it once the monitor has applied the change.
-            worker.Run(() =>
+            else if (seg != null)
             {
-                Thread.Sleep(600);
-                var values = Ddc.ReadMany(VcpBrightness);
-                OnUi(() => ApplySlider(values, VcpBrightness, bright, brightValue));
-            });
-        }
+                seg.SelectedIndex = cur < seg.Items.Length ? cur : -1;
+                r.Value.Text = "";
+            }
+            else if (drop != null)
+            {
+                drop.SelectedIndex = cur < drop.Items.Length ? cur : -1;
+                drop.Placeholder = cur > max ? "" : "Mode " + cur;
+                r.Value.Text = "";
+            }
 
-        void SetControlsEnabled(bool enabled)
-        {
-            bright.Enabled = contrast.Enabled = eye.Enabled = enabled;
+            if (locked) r.Value.Text = eyeSaverOn ? "Locked by Eye Saver" : "Locked";
+            r.Control.Enabled = !locked;
         }
 
         protected override void OnDeactivate(EventArgs e)
         {
             base.OnDeactivate(e);
+            if (pictureMode.IsOpen) return; // focus moved to our own drop-down list
             Hide();
         }
 
