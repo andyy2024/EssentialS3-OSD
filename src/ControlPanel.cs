@@ -41,6 +41,9 @@ namespace EssentialS3Osd
         [DllImport("user32.dll")]
         static extern bool SetForegroundWindow(IntPtr hwnd);
 
+        [DllImport("user32.dll")]
+        static extern IntPtr GetForegroundWindow();
+
         /// <summary>One labelled control: name on the left, value/status on the right, the control below.</summary>
         class Row
         {
@@ -107,13 +110,13 @@ namespace EssentialS3Osd
                 s.Save();
                 ApplyTheme();
             };
-            themeDot.Menu.Closed += delegate { if (Visible && ActiveForm != this) Activate(); };
+            themeDot.Menu.Closed += OnListClosed;
             tips.SetToolTip(themeDot, "Theme and color");
             Controls.AddRange(new Control[] { title, status, switchButton, themeDot });
 
             pictureMode = new Dropdown { Items = PictureModes, Font = Font };
             pictureMode.UserChanged += delegate { WriteAndRefresh(VcpPictureMode, pictureMode.SelectedIndex); };
-            pictureMode.Menu.Closed += delegate { if (Visible && ActiveForm != this) Activate(); };
+            pictureMode.Menu.Closed += OnListClosed;
             pictureRow = AddRow(VcpPictureMode, "Picture mode", pictureMode, true, 0, false);
 
             AddSlider(VcpBrightness, "Brightness", true, 0, false);
@@ -452,6 +455,20 @@ namespace EssentialS3Osd
             base.OnDeactivate(e);
             if (pictureMode.IsOpen || themeDot.IsOpen) return; // focus moved to one of our own lists
             Hide();
+        }
+
+        /// <summary>
+        /// One of our lists closed. If that was because the user clicked another window, close the panel too:
+        /// OnDeactivate skipped it while the list was open.
+        /// </summary>
+        void OnListClosed(object sender, ToolStripDropDownClosedEventArgs e)
+        {
+            bool chosen = e.CloseReason == ToolStripDropDownCloseReason.ItemClicked || e.CloseReason == ToolStripDropDownCloseReason.Keyboard;
+            OnUi(() =>
+            {
+                if (!Visible || pictureMode.IsOpen || themeDot.IsOpen || GetForegroundWindow() == Handle) return;
+                if (chosen) Activate(); else Hide();
+            });
         }
 
         protected override void OnVisibleChanged(EventArgs e)

@@ -22,16 +22,13 @@ public static class IconArt
         return p;
     }
 
-    static void Arrow(Graphics g, Brush brush, float x1, float x2, float y, float thick, float head)
+    // Slider line with a knob; a white ring separates the knob from the line.
+    static void Slider(Graphics g, Brush color, float x1, float x2, float y, float at, float thick, float knob, float ring)
     {
-        // Shaft from x1 toward x2, head at x2.
-        float dir = Math.Sign(x2 - x1);
-        float shaftEnd = x2 - dir * head;
-        g.FillRectangle(brush, Math.Min(x1, shaftEnd), y - thick / 2, Math.Abs(shaftEnd - x1), thick);
-        g.FillPolygon(brush, new[] {
-            new PointF(x2, y),
-            new PointF(shaftEnd, y - head * 0.9f),
-            new PointF(shaftEnd, y + head * 0.9f) });
+        using (var line = Rounded(new RectangleF(x1, y - thick / 2, x2 - x1, thick), thick / 2)) g.FillPath(color, line);
+        float cx = x1 + (x2 - x1) * at, r = knob + ring;
+        g.FillEllipse(Brushes.White, cx - r, y - r, r * 2, r * 2);
+        g.FillEllipse(color, cx - knob, y - knob, knob * 2, knob * 2);
     }
 
     public static Bitmap Draw(int s)
@@ -43,31 +40,29 @@ public static class IconArt
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.Clear(Color.Transparent);
 
-            // Background: blue rounded square with a soft vertical gradient.
+            // Background: rounded square, light blue to deep blue.
             var bg = new RectangleF(0, 0, s, s);
             using (var path = Rounded(bg, s * 0.22f))
-            using (var grad = new LinearGradientBrush(new PointF(0, 0), new PointF(0, s),
-                       Color.FromArgb(59, 130, 246), Color.FromArgb(29, 78, 216)))
+            using (var grad = new LinearGradientBrush(new PointF(0, -1), new PointF(0, s + 1),
+                       Color.FromArgb(56, 189, 248), Color.FromArgb(37, 64, 220)))
                 g.FillPath(grad, path);
 
             // Monitor: white screen + stand.
-            var screen = new RectangleF(s * 0.16f, s * 0.20f, s * 0.68f, s * 0.46f);
+            var screen = new RectangleF(s * 0.14f, s * 0.18f, s * 0.72f, s * 0.52f);
             using (var white = new SolidBrush(Color.White))
             {
-                using (var sp = Rounded(screen, s * 0.06f)) g.FillPath(white, sp);
-                g.FillRectangle(white, s * 0.455f, screen.Bottom - 1, s * 0.09f, s * 0.11f);
-                using (var bp = Rounded(new RectangleF(s * 0.32f, s * 0.75f, s * 0.36f, s * 0.07f), s * 0.03f))
+                using (var sp = Rounded(screen, s * 0.08f)) g.FillPath(white, sp);
+                g.FillRectangle(white, s * 0.45f, screen.Bottom - 1, s * 0.10f, s * 0.10f);
+                using (var bp = Rounded(new RectangleF(s * 0.32f, s * 0.77f, s * 0.36f, s * 0.065f), s * 0.03f))
                     g.FillPath(white, bp);
             }
 
-            // Swap arrows inside the screen.
+            // Two sliders on the screen.
             using (var blue = new SolidBrush(Color.FromArgb(29, 78, 216)))
             {
-                float thick = Math.Max(1.2f, s * 0.055f);
-                float head = Math.Max(2f, s * 0.085f);
-                float left = screen.X + screen.Width * 0.17f, right = screen.Right - screen.Width * 0.17f;
-                Arrow(g, blue, left, right, screen.Y + screen.Height * 0.33f, thick, head);
-                Arrow(g, blue, right, left, screen.Y + screen.Height * 0.70f, thick, head);
+                float thick = Math.Max(1.2f, s * 0.055f), knob = Math.Max(1.8f, s * 0.065f), ring = s * 0.022f;
+                Slider(g, blue, s * 0.24f, s * 0.76f, s * 0.34f, 0.68f, thick, knob, ring);
+                Slider(g, blue, s * 0.24f, s * 0.76f, s * 0.54f, 0.30f, thick, knob, ring);
             }
         }
         return bmp;
@@ -106,5 +101,5 @@ $png = [IconArt]::Draw(256); $png.Save((Join-Path $assets 'icon.png')); $png.Dis
 $strip = New-Object System.Drawing.Bitmap 200, 64
 $g = [System.Drawing.Graphics]::FromImage($strip); $g.Clear([System.Drawing.Color]::FromArgb(32,32,32))
 $x = 4; foreach ($s in 16, 24, 32, 48) { $b = [IconArt]::Draw($s); $g.DrawImage($b, $x, 4, $s, $s); $b.Dispose(); $x += $s + 8 }
-$g.Dispose(); $strip.Save((Join-Path $env:TEMP 'screenswap-icon-strip.png')); $strip.Dispose()
+$g.Dispose(); $strip.Save((Join-Path $env:TEMP 'monitor-control-panel-icon-strip.png')); $strip.Dispose()
 Write-Host "Wrote $assets\icon.ico"
