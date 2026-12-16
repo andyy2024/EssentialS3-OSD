@@ -19,6 +19,7 @@ Screen Swap is a tiny Windows tray app (under 100 KB, no install, no dependencie
   - **Eye Saver**: Off / Low / High
   - **Color tone**: Cool / Standard / Warm 1 / Warm 2
   - **Advanced**: Red / Green / Blue white balance and screen ratio
+  - **Monitor info**: model, resolution, panel type, control chip and DDC/CI version
   - Settings the monitor locks (e.g. while Eye Saver is on) are greyed out, as in its own menu.
 - **Right-click** for the menu: switch, monitor controls, show a specific input, *Start with Windows*,
   *Settings...*, *Exit*.
@@ -81,7 +82,7 @@ Other tools:
 
 ## DDC/CI codes used
 
-Mapped on a **Samsung S3 24" (LS24F32xG)**. Other monitors will differ.
+Mapped on a **Samsung S3 24" (LS24F320GANXZA, which Windows shows as LS24F32xG)**. Other monitors will differ.
 
 **Read and write:**
 
@@ -107,6 +108,9 @@ Mapped on a **Samsung S3 24" (LS24F32xG)**. Other monitors will differ.
 | Off Timer Plus > Turn Off After | `0x25` | hours, up to 23 |
 | PC/AV Mode | `0xE4` | PC 0, AV 1 (for the input on screen) |
 | Power LED On | `0x2C` | Working 0, Stand-by 1 |
+| (panel type) | `0xB6` | 3 = LCD |
+| (control chip) | `0xC8` | 5 = MStar |
+| (DDC/CI version) | `0xDF` | 512 = 2.0 |
 
 Notes:
 - A setting the monitor has greyed out reads as **253**.
@@ -122,6 +126,8 @@ Notes:
   Gamma, Shadow Detail, Color Space, Dynamic Brightness, Black Level, Response Time, menu Transparency and
   Position, Display Time Info, the Off Timer and Eco Timer switches, Auto Source Switch, Key Repeat Time,
   Accessibility, Setup Custom Key.
+- The **Support** menu has no settings. `0xC9` should be the firmware version but always reads 1. During Self
+  Diagnosis's test picture, and for 1-3 seconds while changing inputs, the monitor doesn't answer at all.
 - `0x2F` (locked in Entertain and Graphic) is unidentified: nothing in the Picture, OnScreen Display or System
   menus moves it.
 

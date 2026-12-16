@@ -16,7 +16,8 @@ namespace ScreenSwap
         const byte VcpInput = 0x60, VcpPictureMode = 0x2D, VcpBrightness = 0x10, VcpContrast = 0x12,
                    VcpSharpness = 0x87, VcpEyeSaver = 0x0A, VcpColorTone = 0x14,
                    VcpRed = 0x16, VcpGreen = 0x18, VcpBlue = 0x1A, VcpScreenRatio = 0xDB,
-                   VcpPcAvMode = 0xE4, VcpSaveEnergy = 0xF7; // these two are read-only on the S3
+                   VcpPcAvMode = 0xE4, VcpSaveEnergy = 0xF7, // these two are read-only on the S3
+                   VcpPanelType = 0xB6, VcpChip = 0xC8, VcpVersion = 0xDF;
 
         static readonly byte[] AllCodes = { VcpInput, VcpPictureMode, VcpBrightness, VcpContrast, VcpSharpness,
                                             VcpEyeSaver, VcpColorTone, VcpRed, VcpGreen, VcpBlue, VcpScreenRatio,
@@ -28,6 +29,11 @@ namespace ScreenSwap
         static readonly string[] ColorTones = { "Cool", "Standard", "Warm 1", "Warm 2" };
         static readonly string[] EyeSaverLevels = { "Off", "Low", "High" };
         static readonly string[] ScreenRatios = { "Auto", "Wide" };
+        // Names from the DDC/CI (MCCS) standard; the index is the value.
+        static readonly string[] PanelTypes = { "", "CRT (shadow mask)", "CRT (aperture grill)", "LCD (active matrix)", "LCoS", "Plasma", "OLED", "EL" };
+        static readonly string[] Chips = { "", "Conexant", "Genesis", "Macronix", "IDT", "MStar", "Myson", "Philips", "PixelWorks", "Realtek", "Sage",
+                                           "Silicon Image", "SmartASIC", "STMicroelectronics", "Topro", "Trumpion", "Welltrend", "Samsung", "Novatek" };
+        static readonly string[] InfoNames = { "Model", "Resolution", "Panel", "Control chip", "DDC/CI version" };
 
         [DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
@@ -51,12 +57,13 @@ namespace ScreenSwap
         readonly float k; // DPI scale
         Theme theme;
 
-        readonly Label title, status, hint, advancedToggle;
+        readonly Label title, status, hint, advancedToggle, infoToggle;
         readonly FlatButton switchButton;
         readonly List<Row> rows = new List<Row>();
         readonly Row pictureRow, eyeRow;
         readonly Dropdown pictureMode;
-        bool advancedOpen;
+        readonly Label[] infoNames = new Label[InfoNames.Length], infoValues = new Label[InfoNames.Length];
+        bool advancedOpen, infoOpen; // only one of the two sections is open at a time, so the panel fits on screen
         bool anchoredBottom = true;
         int readGeneration;
 
@@ -110,7 +117,7 @@ namespace ScreenSwap
 
             advancedToggle = NewLabel("", Font);
             advancedToggle.Cursor = Cursors.Hand;
-            advancedToggle.Click += delegate { ToggleAdvanced(); };
+            advancedToggle.Click += delegate { ToggleSection(!advancedOpen, false); };
             Controls.Add(advancedToggle);
 
             AddSlider(VcpRed, "Red", true, 50, true);
@@ -120,6 +127,18 @@ namespace ScreenSwap
             var ratio = new Segmented { Items = ScreenRatios, Font = Font };
             ratio.UserChanged += delegate { worker.Write(VcpScreenRatio, ratio.SelectedIndex); };
             AddRow(VcpScreenRatio, "Screen ratio", ratio, false, 0, true);
+
+            infoToggle = NewLabel("", Font);
+            infoToggle.Cursor = Cursors.Hand;
+            infoToggle.Click += delegate { ToggleSection(false, !infoOpen); };
+            Controls.Add(infoToggle);
+            for (int i = 0; i < InfoNames.Length; i++)
+            {
+                infoNames[i] = NewLabel(InfoNames[i], Font);
+                infoValues[i] = NewLabel("", Font);
+                infoValues[i].TextAlign = ContentAlignment.MiddleRight;
+                Controls.AddRange(new Control[] { infoNames[i], infoValues[i] });
+            }
 
             hint = NewLabel("", new Font("Segoe UI", 8.25f));
             Controls.Add(hint);
@@ -195,20 +214,62 @@ namespace ScreenSwap
                 }
             }
 
+            infoToggle.Bounds = new Rectangle(P(pad), P(y), P(inner), P(24));
+            infoToggle.Text = (infoOpen ? "\u25BE  " : "\u25B8  ") + "Monitor info";
+            y += 28;
+            for (int i = 0; i < InfoNames.Length; i++)
+            {
+                infoNames[i].Visible = infoValues[i].Visible = infoOpen;
+                if (!infoOpen) continue;
+                infoNames[i].Bounds = new Rectangle(P(pad), P(y), P(110), P(20));
+                infoValues[i].Bounds = new Rectangle(P(pad + 110), P(y), P(inner - 110), P(20));
+                y += 22;
+            }
+
             hint.Bounds = new Rectangle(P(pad), P(y + 4), P(inner), P(20));
             ClientSize = new Size(P(w), P(y + 34));
         }
 
-        void ToggleAdvanced()
+        void ToggleSection(bool advanced, bool info)
         {
             int oldBottom = Bottom;
-            advancedOpen = !advancedOpen;
+            advancedOpen = advanced;
+            infoOpen = info;
             SuspendLayout();
             DoLayout();
             ResumeLayout();
             if (anchoredBottom) Top = oldBottom - Height;
             var wa = Screen.FromControl(this).WorkingArea;
             if (Top < wa.Top + P(12)) Top = wa.Top + P(12);
+            if (infoOpen) LoadInfo();
+        }
+
+        /// <summary>Fills in "Monitor info". Read only when that section is open, since it never affects the controls.</summary>
+        void LoadInfo()
+        {
+            worker.Run(() =>
+            {
+                var data = Edid.Find();
+                var v = Ddc.ReadMany(VcpPanelType, VcpChip, VcpVersion);
+                int[] version;
+                var values = new[]
+                {
+                    data.Name, data.Mode, NameOf(v, VcpPanelType, PanelTypes), NameOf(v, VcpChip, Chips),
+                    v.TryGetValue(VcpVersion, out version) ? (version[0] >> 8) + "." + (version[0] & 0xFF) : ""
+                };
+                OnUi(() =>
+                {
+                    for (int i = 0; i < values.Length; i++) infoValues[i].Text = values[i].Length > 0 ? values[i] : "Not reported";
+                });
+            });
+        }
+
+        static string NameOf(Dictionary<byte, int[]> v, byte code, string[] names)
+        {
+            int[] r;
+            if (!v.TryGetValue(code, out r)) return "";
+            int n = r[0] & 0xFF;
+            return n < names.Length ? names[n] : "Unknown (" + n + ")";
         }
 
         void ApplyTheme()
@@ -222,7 +283,8 @@ namespace ScreenSwap
                 var tc = c as ThemedControl;
                 if (tc != null) { tc.Theme = theme; tc.UiScale = k; tc.Invalidate(); }
             }
-            status.ForeColor = hint.ForeColor = advancedToggle.ForeColor = theme.SubText;
+            status.ForeColor = hint.ForeColor = advancedToggle.ForeColor = infoToggle.ForeColor = theme.SubText;
+            foreach (var l in infoValues) l.ForeColor = theme.SubText;
             foreach (var r in rows) r.Value.ForeColor = theme.SubText;
         }
 
@@ -259,6 +321,7 @@ namespace ScreenSwap
             Activate();
             SetForegroundWindow(Handle);
             RefreshFromMonitor(0);
+            if (infoOpen) LoadInfo();
         }
 
         /// <summary>Reads every setting (after <paramref name="delayMs"/>) and updates the controls.</summary>
