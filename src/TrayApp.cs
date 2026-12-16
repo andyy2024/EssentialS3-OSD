@@ -79,7 +79,7 @@ namespace EssentialS3Osd
             }
 
             if (settings.IsNew)
-                tray.ShowBalloonTip(5000, "EssentialS3-OSD is running",
+                tray.ShowBalloonTip(5000, "Monitor Control Panel is running",
                     "Click this icon or press " + settings.Hotkey + " to switch the monitor to the other PC.",
                     ToolTipIcon.Info);
         }
@@ -101,7 +101,7 @@ namespace EssentialS3Osd
         {
             string error;
             if (!hotkey.Register(settings.Hotkey, out error))
-                tray.ShowBalloonTip(5000, "EssentialS3-OSD", error + " Change it under Settings.", ToolTipIcon.Warning);
+                tray.ShowBalloonTip(5000, "Monitor Control Panel", error + " Change it under Settings.", ToolTipIcon.Warning);
         }
 
         /// <summary>Switch the monitor to whichever input is not the one it's showing now.</summary>
@@ -117,7 +117,7 @@ namespace EssentialS3Osd
                 target = settings.ThisPcInput; // probably showing the other PC: try to pull it back here
             else
             {
-                tray.ShowBalloonTip(4000, "EssentialS3-OSD",
+                tray.ShowBalloonTip(4000, "Monitor Control Panel",
                     "The monitor isn't answering. Make sure DDC/CI is turned on in the monitor's menu.",
                     ToolTipIcon.Warning);
                 return;
@@ -130,7 +130,7 @@ namespace EssentialS3Osd
             lastSwitch = DateTime.Now;
             if (!Ddc.SetInput(code))
             {
-                tray.ShowBalloonTip(4000, "EssentialS3-OSD",
+                tray.ShowBalloonTip(4000, "Monitor Control Panel",
                     "The monitor didn't accept the switch to " + settings.LabelFor(code) + ".",
                     ToolTipIcon.Warning);
                 return;
@@ -187,9 +187,9 @@ namespace EssentialS3Osd
             thisPcItem.Text = "This PC is on " + thisLabel;
             startupItem.Checked = IsStartupEnabled();
 
-            string tip = onThisPc ? "EssentialS3-OSD: showing this PC (" + thisLabel + ")"
-                       : showing >= 0 ? "EssentialS3-OSD: showing the other PC (" + settings.LabelFor(showing) + ")"
-                       : "EssentialS3-OSD: the monitor isn't answering";
+            string tip = onThisPc ? "Monitor Control Panel: showing this PC (" + thisLabel + ")"
+                       : showing >= 0 ? "Monitor Control Panel: showing the other PC (" + settings.LabelFor(showing) + ")"
+                       : "Monitor Control Panel: the monitor isn't answering";
             tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
             SetIcon(ShortName(settings.ThisPcInput >= 0 ? thisLabel : "?"), onThisPc);
         }

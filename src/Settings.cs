@@ -19,6 +19,9 @@ namespace EssentialS3Osd
         /// <summary>What a left-click on the tray icon does: "panel" (monitor controls) or "switch".</summary>
         public string LeftClick = "panel";
 
+        /// <summary>Panel look: "auto" (same as Windows), "light" or "dark", and the accent color.</summary>
+        public string Theme = "auto", Color = "Blue";
+
         /// <summary>The input this PC is plugged into. Detected automatically; -1 = not known yet.</summary>
         public int ThisPcInput = -1;
 
@@ -96,6 +99,8 @@ namespace EssentialS3Osd
                     case "labelb": s.LabelB = val; break;
                     case "hotkey": s.Hotkey = val; break;
                     case "leftclick": s.LeftClick = val; break;
+                    case "theme": s.Theme = val; break;
+                    case "color": s.Color = val; break;
                     case "thispcinput": s.ThisPcInput = ParseCode(val, -1); break;
                 }
             }
@@ -107,7 +112,7 @@ namespace EssentialS3Osd
         {
             Directory.CreateDirectory(Folder);
             var sb = new StringBuilder();
-            sb.AppendLine("# EssentialS3-OSD settings. Edit, save, then open the tray menu again to apply.");
+            sb.AppendLine("# Monitor Control Panel settings. Edit, save, then open the tray menu again to apply.");
             sb.AppendLine("# Input codes are the monitor's DDC/CI 'Input Source' (VCP 0x60) values.");
             sb.AppendLine("# Samsung: HDMI 1 = 5, HDMI 2 = 6.  Most other brands: HDMI 1 = 17, HDMI 2 = 18, DisplayPort = 15.");
             sb.AppendLine("InputA=" + InputA);
@@ -118,6 +123,9 @@ namespace EssentialS3Osd
             sb.AppendLine("Hotkey=" + Hotkey);
             sb.AppendLine("# Left-click on the tray icon: panel (monitor controls) or switch (switch right away)");
             sb.AppendLine("LeftClick=" + LeftClick);
+            sb.AppendLine("# Panel look. Theme: auto, light or dark. Color: Blue, Purple, Pink, Red, Orange or Green");
+            sb.AppendLine("Theme=" + Theme);
+            sb.AppendLine("Color=" + Color);
             sb.AppendLine("# Detected automatically: the input this PC is connected to.");
             sb.AppendLine("ThisPcInput=" + ThisPcInput);
             File.WriteAllText(FilePath, sb.ToString());

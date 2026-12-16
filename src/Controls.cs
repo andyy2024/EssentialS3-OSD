@@ -6,39 +6,71 @@ using Microsoft.Win32;
 
 namespace EssentialS3Osd
 {
-    /// <summary>Colors that follow the Windows light/dark setting.</summary>
+    /// <summary>Panel colors: light or dark, plus an accent color.</summary>
     class Theme
     {
         public Color Back, Surface, SurfaceHover, Border, Text, SubText, Accent, AccentHover, AccentText, Track, Disabled;
 
-        public static Theme Current()
+        // Accent colors, each with its hover shade, for the dark and the light theme. White text is readable on all.
+        public static readonly string[] ColorNames = { "Blue", "Purple", "Pink", "Red", "Orange", "Green" };
+        static readonly int[,] Accents =
         {
-            bool light = false;
+            { 0x3B82F6, 0x609BFA, 0x2563EB, 0x1D4ED8 },
+            { 0x8B5CF6, 0xA78BFA, 0x7C3AED, 0x6D28D9 },
+            { 0xDB2777, 0xEC4899, 0xBE185D, 0x9D174D },
+            { 0xDC2626, 0xEF4444, 0xB91C1C, 0x991B1B },
+            { 0xD9560B, 0xEA6C1A, 0xC2410C, 0x9A3412 },
+            { 0x16904A, 0x1FAA5A, 0x15803D, 0x166534 }
+        };
+
+        /// <param name="mode">"light", "dark" or anything else to follow Windows.</param>
+        /// <param name="color">One of <see cref="ColorNames"/>; unknown names give blue.</param>
+        public static Theme Create(string mode, string color)
+        {
+            bool light = Same(mode, "light") || (!Same(mode, "dark") && WindowsIsLight());
+            var t = light
+                ? new Theme
+                {
+                    Back = Color.FromArgb(243, 243, 243), Surface = Color.White, SurfaceHover = Color.FromArgb(234, 234, 234),
+                    Border = Color.FromArgb(218, 218, 218), Text = Color.FromArgb(27, 27, 27), SubText = Color.FromArgb(96, 96, 96),
+                    Track = Color.FromArgb(196, 196, 196), Disabled = Color.FromArgb(160, 160, 160)
+                }
+                : new Theme
+                {
+                    Back = Color.FromArgb(32, 32, 32), Surface = Color.FromArgb(45, 45, 45), SurfaceHover = Color.FromArgb(56, 56, 56),
+                    Border = Color.FromArgb(60, 60, 60), Text = Color.White, SubText = Color.FromArgb(166, 166, 166),
+                    Track = Color.FromArgb(95, 95, 95), Disabled = Color.FromArgb(110, 110, 110)
+                };
+            int i = ColorIndex(color);
+            t.Accent = Rgb(Accents[i, light ? 2 : 0]);
+            t.AccentHover = Rgb(Accents[i, light ? 3 : 1]);
+            t.AccentText = Color.White;
+            return t;
+        }
+
+        public static int ColorIndex(string name)
+        {
+            return Math.Max(0, Array.FindIndex(ColorNames, n => Same(n, name)));
+        }
+
+        /// <summary>Color to show in the list of accent colors.</summary>
+        public static Color Swatch(int index) { return Rgb(Accents[index, 0]); }
+
+        static Color Rgb(int rgb) { return Color.FromArgb(unchecked((int)0xFF000000) | rgb); }
+
+        static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+
+        static bool WindowsIsLight()
+        {
             try
             {
                 using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
                 {
                     object v = key == null ? null : key.GetValue("SystemUsesLightTheme");
-                    light = v is int && (int)v != 0;
+                    return v is int && (int)v != 0;
                 }
             }
-            catch (Exception) { }
-
-            if (light)
-                return new Theme
-                {
-                    Back = Color.FromArgb(243, 243, 243), Surface = Color.White, SurfaceHover = Color.FromArgb(234, 234, 234),
-                    Border = Color.FromArgb(218, 218, 218), Text = Color.FromArgb(27, 27, 27), SubText = Color.FromArgb(96, 96, 96),
-                    Accent = Color.FromArgb(37, 99, 235), AccentHover = Color.FromArgb(29, 78, 216), AccentText = Color.White,
-                    Track = Color.FromArgb(196, 196, 196), Disabled = Color.FromArgb(160, 160, 160)
-                };
-            return new Theme
-            {
-                Back = Color.FromArgb(32, 32, 32), Surface = Color.FromArgb(45, 45, 45), SurfaceHover = Color.FromArgb(56, 56, 56),
-                Border = Color.FromArgb(60, 60, 60), Text = Color.White, SubText = Color.FromArgb(166, 166, 166),
-                Accent = Color.FromArgb(59, 130, 246), AccentHover = Color.FromArgb(96, 155, 250), AccentText = Color.White,
-                Track = Color.FromArgb(95, 95, 95), Disabled = Color.FromArgb(110, 110, 110)
-            };
+            catch (Exception) { return false; }
         }
     }
 

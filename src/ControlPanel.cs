@@ -59,6 +59,8 @@ namespace EssentialS3Osd
 
         readonly Label title, status, hint, advancedToggle, infoToggle;
         readonly FlatButton switchButton;
+        readonly ThemeDot themeDot;
+        readonly ToolTip tips = new ToolTip();
         readonly List<Row> rows = new List<Row>();
         readonly Row pictureRow, eyeRow;
         readonly Dropdown pictureMode;
@@ -84,10 +86,10 @@ namespace EssentialS3Osd
             StartPosition = FormStartPosition.Manual;
             AutoScaleMode = AutoScaleMode.None;
             KeyPreview = true;
-            Text = "EssentialS3-OSD";
+            Text = "Monitor Control Panel";
             Font = new Font("Segoe UI", 9f);
 
-            title = NewLabel("EssentialS3-OSD", new Font("Segoe UI Semibold", 11f));
+            title = NewLabel("Monitor Control Panel", new Font("Segoe UI Semibold", 11f));
             status = NewLabel("", Font);
             switchButton = new FlatButton { Text = "Switch", Font = new Font("Segoe UI Semibold", 9.5f) };
             switchButton.Click += delegate
@@ -96,7 +98,18 @@ namespace EssentialS3Osd
                 var h = SwitchRequested;
                 if (h != null) h(this, EventArgs.Empty);
             };
-            Controls.AddRange(new Control[] { title, status, switchButton });
+            themeDot = new ThemeDot { Font = Font };
+            themeDot.UserChanged += delegate
+            {
+                var s = getSettings();
+                s.Theme = themeDot.Mode;
+                s.Color = themeDot.ColorName;
+                s.Save();
+                ApplyTheme();
+            };
+            themeDot.Menu.Closed += delegate { if (Visible && ActiveForm != this) Activate(); };
+            tips.SetToolTip(themeDot, "Theme and color");
+            Controls.AddRange(new Control[] { title, status, switchButton, themeDot });
 
             pictureMode = new Dropdown { Items = PictureModes, Font = Font };
             pictureMode.UserChanged += delegate { WriteAndRefresh(VcpPictureMode, pictureMode.SelectedIndex); };
@@ -181,7 +194,8 @@ namespace EssentialS3Osd
         void DoLayout()
         {
             const int w = 320, pad = 16, inner = w - pad * 2;
-            title.Bounds = new Rectangle(P(pad), P(12), P(inner), P(24));
+            title.Bounds = new Rectangle(P(pad), P(12), P(inner - 32), P(24));
+            themeDot.Bounds = new Rectangle(P(w - pad - 23), P(12), P(24), P(24));
             status.Bounds = new Rectangle(P(pad), P(36), P(inner), P(20));
             switchButton.Bounds = new Rectangle(P(pad), P(64), P(inner), P(36));
             int y = 112;
@@ -274,7 +288,10 @@ namespace EssentialS3Osd
 
         void ApplyTheme()
         {
-            theme = Theme.Current();
+            var s = getSettings();
+            themeDot.Mode = s.Theme;
+            themeDot.ColorName = s.Color;
+            theme = Theme.Create(s.Theme, s.Color);
             BackColor = theme.Back;
             foreach (Control c in Controls)
             {
@@ -433,7 +450,7 @@ namespace EssentialS3Osd
         protected override void OnDeactivate(EventArgs e)
         {
             base.OnDeactivate(e);
-            if (pictureMode.IsOpen) return; // focus moved to our own drop-down list
+            if (pictureMode.IsOpen || themeDot.IsOpen) return; // focus moved to one of our own lists
             Hide();
         }
 

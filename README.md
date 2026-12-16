@@ -4,16 +4,16 @@
 
 # EssentialS3-OSD
 
-**Control your Samsung monitor from the Windows tray.**<br>
-Switch between two PCs with a shortcut and adjust the picture without touching the joystick behind the screen.
+A small Windows app to control a **Samsung Essential S3 24" (LS24F320GANXZA)** monitor from the PC:<br>
+switch the screen between two PCs and change the picture settings without using the monitor's joystick.
+
+**Made for that monitor and only tested on it.** It could work on other monitors that support DDC/CI, but that isn't tested.
 
 ![Version](https://img.shields.io/badge/version-1.0.0-2563eb)
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-2563eb)
-![Monitor](https://img.shields.io/badge/monitor-Samsung%20Essential%20S3-2563eb)
-![Dependencies](https://img.shields.io/badge/dependencies-none-2563eb)
 [![License](https://img.shields.io/badge/license-MIT-2563eb)](LICENSE)
 
-[**Download**](dist/EssentialS3-OSD.exe?raw=true) · [Compatibility](#compatibility) · [Settings](#settings) · [What we learned about the monitor](docs/monitor-findings.md)
+[**Download**](dist/EssentialS3-OSD.exe?raw=true) · [Compatibility](#compatibility) · [Settings](#settings) · [Monitor findings](docs/monitor-findings.md)
 
 <br>
 
@@ -21,13 +21,13 @@ Switch between two PCs with a shortcut and adjust the picture without touching t
 
 </div>
 
-## Features
+## What it does
 
-- **Switch PCs with `Ctrl+Alt+S`**, or from the tray icon.
-- **One PC is enough:** bring the screen back even while the other PC is showing.
-- **Picture controls:** picture mode, brightness, contrast, sharpness, Eye Saver, color tone, white balance and screen ratio.
-- **Finds its own port:** it detects which HDMI input your PC is plugged into.
-- **Small and simple:** one file under 100 KB. No installer, no dependencies, no network access.
+- Switches the screen to the other PC with `Ctrl+Alt+S` or from the tray icon. One PC is enough: it can also bring the
+  screen back while the other PC is showing.
+- Changes picture mode, brightness, contrast, sharpness, Eye Saver, color tone, white balance and screen ratio.
+- Detects which HDMI input the PC is plugged into.
+- It's a single file under 100 KB that doesn't need installing and doesn't use the network.
 
 ## Compatibility
 
@@ -55,6 +55,7 @@ Windows may warn you the first time because the file isn't signed. You can also 
 | `Ctrl+Alt+S` | Switch to the other PC, or bring the screen back |
 | Left-click the icon | Open the controls |
 | Right-click the icon | Choose an input, open the settings or exit |
+| Click the circle at the top right of the panel | Change the color, or choose light or dark |
 
 The icon is **blue** while the monitor shows this PC and **gray** while it shows the other one. Controls that the
 monitor has locked, for example while Eye Saver is on, are grayed out.
@@ -70,6 +71,8 @@ apply the changes.
 | `LabelA` / `LabelB` | `HDMI 1` / `HDMI 2` | Names shown in the menu. |
 | `Hotkey` | `Ctrl+Alt+S` | E.g. `Ctrl+Shift+F12`, `Win+Alt+1`. |
 | `LeftClick` | `panel` | `panel` opens the controls; `switch` switches right away. |
+| `Theme` | `auto` | `auto` (same as Windows), `light` or `dark`. |
+| `Color` | `Blue` | `Blue`, `Purple`, `Pink`, `Red`, `Orange` or `Green`. |
 | `ThisPcInput` | detected | The input this PC is connected to. |
 
 ### Input codes
@@ -101,7 +104,7 @@ The result is `dist\EssentialS3-OSD.exe`. Run it with `--panel` to open the cont
 
 ## Contributing
 
-Have another Samsung monitor? Reports of what works are very welcome. The [findings document](docs/monitor-findings.md)
+If you try it on another monitor, open an issue saying what works and what doesn't. The [findings document](docs/monitor-findings.md)
 has the full code map and explains how to map a monitor with the scripts in [`tools/`](tools).
 
 ## License
