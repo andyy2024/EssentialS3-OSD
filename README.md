@@ -1,11 +1,13 @@
 <div align="center">
 
-<img src="assets/icon.png" alt="EssentialS3-OSD logo" width="128">
+<img src="assets/icon.png" alt="Monitor Control Panel logo" width="128">
 
-# EssentialS3-OSD
+# Monitor Control Panel for Samsung Essential S3
 
 A small Windows app to control a **Samsung Essential S3 24" (LS24F320GANXZA)** monitor from the PC:<br>
 switch the screen between two PCs and change the picture settings without using the monitor's joystick.
+
+**Why?** Using the joystick is super annoying, so I figured I'd make this and open source it. To figure out how to talk to the monitor, we changed one option at a time in its menu and checked which hex code's value moved in the [monitor's DDC/CI interface](docs/monitor-findings.md). Now the app just sends those same codes from the PC to the Monitor itself.
 
 **Made for that monitor and only tested on it.** It could work on other monitors that support DDC/CI, but that isn't tested.
 
@@ -17,7 +19,7 @@ switch the screen between two PCs and change the picture settings without using 
 
 <br>
 
-<img src="assets/panel.png" alt="Main controls" width="300" align="top">&nbsp;&nbsp;&nbsp;<img src="assets/panel-advanced.png" alt="Advanced controls" width="300" align="top">
+<img src="assets/demo.gif" alt="Picking a picture mode, moving the brightness slider and changing the panel's color" width="400">
 
 </div>
 
@@ -28,6 +30,12 @@ switch the screen between two PCs and change the picture settings without using 
 - Changes picture mode, brightness, contrast, sharpness, Eye Saver, color tone, white balance and screen ratio.
 - Detects which HDMI input the PC is plugged into.
 - It's a single file under 100 KB that doesn't need installing and doesn't use the network.
+
+<details>
+<summary>See the advanced controls</summary>
+<br>
+<img src="assets/panel-advanced.png" alt="White balance and screen ratio controls" width="300">
+</details>
 
 ## Compatibility
 

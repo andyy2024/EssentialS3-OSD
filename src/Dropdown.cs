@@ -62,7 +62,14 @@ namespace EssentialS3Osd
                 item.Click += delegate { Choose(index); };
                 menu.Items.Add(item);
             }
-            menu.MinimumSize = new Size(Width, 0);
+            menu.MinimumSize = menu.MaximumSize = new Size(Width, 0);
+            // Rows are only as wide as their text: stretch them so the highlight covers the whole row.
+            foreach (ToolStripItem item in menu.Items)
+            {
+                int height = item.GetPreferredSize(Size.Empty).Height;
+                item.AutoSize = false;
+                item.Size = new Size(Width - 2, height); // minus the menu's border
+            }
             menu.Show(this, new Point(0, Height + (int)S(2)));
         }
 
