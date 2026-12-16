@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/icon.png" alt="Screen Swap logo" width="128">
+<img src="assets/icon.png" alt="EssentialS3-OSD logo" width="128">
 
-# Screen Swap
+# EssentialS3-OSD
 
 **Control your Samsung monitor from the Windows tray.**<br>
 Switch between two PCs with a shortcut and adjust the picture without touching the joystick behind the screen.
@@ -13,7 +13,7 @@ Switch between two PCs with a shortcut and adjust the picture without touching t
 ![Dependencies](https://img.shields.io/badge/dependencies-none-2563eb)
 [![License](https://img.shields.io/badge/license-MIT-2563eb)](LICENSE)
 
-[**Download**](dist/ScreenSwap.exe?raw=true) · [Compatibility](#compatibility) · [Settings](#settings) · [What we learned about the monitor](docs/monitor-findings.md)
+[**Download**](dist/EssentialS3-OSD.exe?raw=true) · [Compatibility](#compatibility) · [Settings](#settings) · [What we learned about the monitor](docs/monitor-findings.md)
 
 <br>
 
@@ -42,7 +42,7 @@ and DisplayPort cables.
 
 ## Install
 
-1. [Download `ScreenSwap.exe`](dist/ScreenSwap.exe?raw=true) and put it in a permanent folder.
+1. [Download `EssentialS3-OSD.exe`](dist/EssentialS3-OSD.exe?raw=true) and put it in a permanent folder.
 2. Run it. Its icon appears in the tray; check the `^` area if you don't see it.
 3. Right-click the icon and choose **Start with Windows**.
 
@@ -61,7 +61,7 @@ monitor has locked, for example while Eye Saver is on, are grayed out.
 
 ## Settings
 
-Right-click the icon → **Settings...** opens `%APPDATA%\ScreenSwap\settings.ini`. Save it and open the tray menu again to
+Right-click the icon → **Settings...** opens `%APPDATA%\EssentialS3-OSD\settings.ini`. Save it and open the tray menu again to
 apply the changes.
 
 | Key | Default | Meaning |
@@ -97,7 +97,7 @@ It uses the C# compiler that comes with Windows, so there's nothing to install:
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-The result is `dist\ScreenSwap.exe`. Run it with `--panel` to open the controls right away.
+The result is `dist\EssentialS3-OSD.exe`. Run it with `--panel` to open the controls right away.
 
 ## Contributing
 

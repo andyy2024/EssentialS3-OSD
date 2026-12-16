@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace ScreenSwap
+namespace EssentialS3Osd
 {
     /// <summary>
     /// Talks to the monitor over DDC/CI (the control channel inside the HDMI/DP cable)

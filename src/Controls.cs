@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace ScreenSwap
+namespace EssentialS3Osd
 {
     /// <summary>Colors that follow the Windows light/dark setting.</summary>
     class Theme

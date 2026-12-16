@@ -1,4 +1,4 @@
-# Builds dist\ScreenSwap.exe with the C# compiler that ships with Windows (.NET Framework 4.x).
+# Builds dist\EssentialS3-OSD.exe with the C# compiler that ships with Windows (.NET Framework 4.x).
 # No Visual Studio or .NET SDK needed:
 #   powershell -ExecutionPolicy Bypass -File build.ps1
 $ErrorActionPreference = 'Stop'
@@ -12,10 +12,10 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 
 $sources = Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object { $_.FullName }
 & $csc /nologo /target:winexe /optimize+ /platform:anycpu `
-    "/out:$(Join-Path $dist 'ScreenSwap.exe')" `
+    "/out:$(Join-Path $dist 'EssentialS3-OSD.exe')" `
     "/win32manifest:$(Join-Path $root 'src\app.manifest')" `
     "/win32icon:$(Join-Path $root 'assets\icon.ico')" `
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
     $sources
 if ($LASTEXITCODE -ne 0) { throw "Build failed (exit code $LASTEXITCODE)" }
-Write-Host "Built $(Join-Path $dist 'ScreenSwap.exe')"
+Write-Host "Built $(Join-Path $dist 'EssentialS3-OSD.exe')"

@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace ScreenSwap
+namespace EssentialS3Osd
 {
     /// <summary>Registers a system-wide hotkey and raises <see cref="Pressed"/> when it fires.</summary>
     class Hotkey : NativeWindow, IDisposable

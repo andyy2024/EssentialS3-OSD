@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-namespace ScreenSwap
+namespace EssentialS3Osd
 {
     /// <summary>Button that shows the selected option and opens a themed list of options.</summary>
     class Dropdown : ThemedControl

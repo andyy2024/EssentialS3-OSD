@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
-namespace ScreenSwap
+namespace EssentialS3Osd
 {
     /// <summary>
     /// Reads the monitor's identification data (EDID) from Windows, mainly to find out which HDMI port of the

@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace ScreenSwap
+namespace EssentialS3Osd
 {
     class TrayApp : ApplicationContext
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string RunValue = "ScreenSwap";
+        const string RunValue = "EssentialS3-OSD", OldRunValue = "ScreenSwap"; // the app used to be called Screen Swap
 
         [DllImport("user32.dll")]
         static extern bool DestroyIcon(IntPtr handle);
@@ -31,6 +31,7 @@ namespace ScreenSwap
         public TrayApp(bool showPanel)
         {
             settings = Settings.Load();
+            MoveOldStartup();
             worker = new DdcWorker();
             panel = new ControlPanel(worker, () => settings);
             panel.SwitchRequested += delegate { Toggle(); };
@@ -78,7 +79,7 @@ namespace ScreenSwap
             }
 
             if (settings.IsNew)
-                tray.ShowBalloonTip(5000, "Screen Swap is running",
+                tray.ShowBalloonTip(5000, "EssentialS3-OSD is running",
                     "Click this icon or press " + settings.Hotkey + " to switch the monitor to the other PC.",
                     ToolTipIcon.Info);
         }
@@ -100,7 +101,7 @@ namespace ScreenSwap
         {
             string error;
             if (!hotkey.Register(settings.Hotkey, out error))
-                tray.ShowBalloonTip(5000, "Screen Swap", error + " Change it under Settings.", ToolTipIcon.Warning);
+                tray.ShowBalloonTip(5000, "EssentialS3-OSD", error + " Change it under Settings.", ToolTipIcon.Warning);
         }
 
         /// <summary>Switch the monitor to whichever input is not the one it's showing now.</summary>
@@ -116,7 +117,7 @@ namespace ScreenSwap
                 target = settings.ThisPcInput; // probably showing the other PC: try to pull it back here
             else
             {
-                tray.ShowBalloonTip(4000, "Screen Swap",
+                tray.ShowBalloonTip(4000, "EssentialS3-OSD",
                     "The monitor isn't answering. Make sure DDC/CI is turned on in the monitor's menu.",
                     ToolTipIcon.Warning);
                 return;
@@ -129,7 +130,7 @@ namespace ScreenSwap
             lastSwitch = DateTime.Now;
             if (!Ddc.SetInput(code))
             {
-                tray.ShowBalloonTip(4000, "Screen Swap",
+                tray.ShowBalloonTip(4000, "EssentialS3-OSD",
                     "The monitor didn't accept the switch to " + settings.LabelFor(code) + ".",
                     ToolTipIcon.Warning);
                 return;
@@ -186,9 +187,9 @@ namespace ScreenSwap
             thisPcItem.Text = "This PC is on " + thisLabel;
             startupItem.Checked = IsStartupEnabled();
 
-            string tip = onThisPc ? "Screen Swap: showing this PC (" + thisLabel + ")"
-                       : showing >= 0 ? "Screen Swap: showing the other PC (" + settings.LabelFor(showing) + ")"
-                       : "Screen Swap: the monitor isn't answering";
+            string tip = onThisPc ? "EssentialS3-OSD: showing this PC (" + thisLabel + ")"
+                       : showing >= 0 ? "EssentialS3-OSD: showing the other PC (" + settings.LabelFor(showing) + ")"
+                       : "EssentialS3-OSD: the monitor isn't answering";
             tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
             SetIcon(ShortName(settings.ThisPcInput >= 0 ? thisLabel : "?"), onThisPc);
         }
@@ -233,6 +234,17 @@ namespace ScreenSwap
                 tray.Icon = Icon.FromHandle(newHandle);
                 if (iconHandle != IntPtr.Zero) DestroyIcon(iconHandle);
                 iconHandle = newHandle;
+            }
+        }
+
+        /// <summary>"Start with Windows" set up under the old name would point to a file that no longer exists.</summary>
+        static void MoveOldStartup()
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
+            {
+                if (key.GetValue(OldRunValue) == null) return;
+                key.SetValue(RunValue, "\"" + Application.ExecutablePath + "\"");
+                key.DeleteValue(OldRunValue, false);
             }
         }
 

@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace ScreenSwap
+namespace EssentialS3Osd
 {
     static class Program
     {
@@ -10,7 +10,7 @@ namespace ScreenSwap
         static void Main(string[] args)
         {
             bool firstInstance;
-            using (new Mutex(true, @"Local\ScreenSwap.SingleInstance", out firstInstance))
+            using (new Mutex(true, @"Local\EssentialS3-OSD.SingleInstance", out firstInstance))
             {
                 if (!firstInstance) return; // already running in the tray
                 Application.EnableVisualStyles();

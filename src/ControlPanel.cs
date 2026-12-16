@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace ScreenSwap
+namespace EssentialS3Osd
 {
     /// <summary>
     /// Pop-up panel shown from the tray: switch button plus the monitor's picture settings.
@@ -84,10 +84,10 @@ namespace ScreenSwap
             StartPosition = FormStartPosition.Manual;
             AutoScaleMode = AutoScaleMode.None;
             KeyPreview = true;
-            Text = "Screen Swap";
+            Text = "EssentialS3-OSD";
             Font = new Font("Segoe UI", 9f);
 
-            title = NewLabel("Screen Swap", new Font("Segoe UI Semibold", 11f));
+            title = NewLabel("EssentialS3-OSD", new Font("Segoe UI Semibold", 11f));
             status = NewLabel("", Font);
             switchButton = new FlatButton { Text = "Switch", Font = new Font("Segoe UI Semibold", 9.5f) };
             switchButton.Click += delegate

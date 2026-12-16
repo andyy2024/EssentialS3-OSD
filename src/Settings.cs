@@ -3,9 +3,9 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
-namespace ScreenSwap
+namespace EssentialS3Osd
 {
-    /// <summary>Simple key=value settings stored in %APPDATA%\ScreenSwap\settings.ini.</summary>
+    /// <summary>Simple key=value settings stored in %APPDATA%\EssentialS3-OSD\settings.ini.</summary>
     class Settings
     {
         // Samsung monitors use non-standard codes: HDMI 1 = 5, HDMI 2 = 6.
@@ -22,8 +22,8 @@ namespace ScreenSwap
         /// <summary>The input this PC is plugged into. Detected automatically; -1 = not known yet.</summary>
         public int ThisPcInput = -1;
 
-        public static readonly string Folder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ScreenSwap");
+        static readonly string AppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        public static readonly string Folder = Path.Combine(AppData, "EssentialS3-OSD");
         public static readonly string FilePath = Path.Combine(Folder, "settings.ini");
 
         public DateTime LoadedStamp;
@@ -57,8 +57,22 @@ namespace ScreenSwap
             return label.Replace(" ", "").Equals("HDMI" + port, StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Carries over the settings from when the app was called Screen Swap. The old file is left in place.</summary>
+        static void CopyOldSettings(string oldFile, string newFile)
+        {
+            if (File.Exists(newFile) || !File.Exists(oldFile)) return;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(newFile));
+                File.Copy(oldFile, newFile);
+            }
+            catch (IOException) { }                 // start with the defaults
+            catch (UnauthorizedAccessException) { }
+        }
+
         public static Settings Load()
         {
+            CopyOldSettings(Path.Combine(AppData, "ScreenSwap", "settings.ini"), FilePath);
             var s = new Settings();
             if (!File.Exists(FilePath))
             {
@@ -93,7 +107,7 @@ namespace ScreenSwap
         {
             Directory.CreateDirectory(Folder);
             var sb = new StringBuilder();
-            sb.AppendLine("# Screen Swap settings. Edit, save, then open the tray menu again to apply.");
+            sb.AppendLine("# EssentialS3-OSD settings. Edit, save, then open the tray menu again to apply.");
             sb.AppendLine("# Input codes are the monitor's DDC/CI 'Input Source' (VCP 0x60) values.");
             sb.AppendLine("# Samsung: HDMI 1 = 5, HDMI 2 = 6.  Most other brands: HDMI 1 = 17, HDMI 2 = 18, DisplayPort = 15.");
             sb.AppendLine("InputA=" + InputA);

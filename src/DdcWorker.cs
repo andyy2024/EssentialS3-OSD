@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 
-namespace ScreenSwap
+namespace EssentialS3Osd
 {
     /// <summary>
     /// Background thread for DDC/CI traffic so the UI never waits on the slow monitor bus.
