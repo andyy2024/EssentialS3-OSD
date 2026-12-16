@@ -11,12 +11,13 @@ Switch between two PCs with a shortcut and adjust the picture without touching t
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-2563eb)
 ![Monitor](https://img.shields.io/badge/monitor-Samsung%20Essential%20S3-2563eb)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-2563eb)
+[![License](https://img.shields.io/badge/license-MIT-2563eb)](LICENSE)
 
 [**Download**](dist/ScreenSwap.exe?raw=true) · [Compatibility](#compatibility) · [Settings](#settings) · [What we learned about the monitor](docs/monitor-findings.md)
 
 <br>
 
-<img src="assets/panel.png" alt="Main controls" width="270">&nbsp;&nbsp;&nbsp;<img src="assets/panel-advanced.png" alt="Advanced controls" width="270">&nbsp;&nbsp;&nbsp;<img src="assets/panel-info.png" alt="Monitor info" width="270">
+<img src="assets/panel.png" alt="Main controls" width="300" align="top">&nbsp;&nbsp;&nbsp;<img src="assets/panel-advanced.png" alt="Advanced controls" width="300" align="top">
 
 </div>
 
@@ -102,6 +103,10 @@ The result is `dist\ScreenSwap.exe`. Run it with `--panel` to open the controls 
 
 Have another Samsung monitor? Reports of what works are very welcome. The [findings document](docs/monitor-findings.md)
 has the full code map and explains how to map a monitor with the scripts in [`tools/`](tools).
+
+## License
+
+[MIT](LICENSE)
 
 ---
 
