@@ -271,6 +271,13 @@ namespace ScreenSwap
                 if (delayMs > 0) Thread.Sleep(delayMs);
                 if (gen != readGeneration) return;
                 var values = Ddc.ReadMany(AllCodes);
+                // The monitor goes quiet for 1-3 s while it changes inputs: try again before giving up.
+                for (int i = 0; i < 3 && !(values.ContainsKey(VcpInput) && values.ContainsKey(VcpBrightness)); i++)
+                {
+                    Thread.Sleep(1000);
+                    if (gen != readGeneration) return;
+                    values = Ddc.ReadMany(AllCodes);
+                }
                 OnUi(() => { if (gen == readGeneration) Apply(values); });
             });
         }
