@@ -25,11 +25,11 @@ Screen Swap is a tiny Windows tray app (under 100 KB, no install, no dependencie
 - The icon shows the input this PC is plugged into. **Blue** = the monitor is showing this PC,
   **gray** = it's showing the other one.
 
-Run it on **both PCs**. Each PC learns which input it's on automatically (the monitor tells it), so
-"switch" always means "go to the other PC".
+The app detects which HDMI port this PC is plugged into from the monitor's identification data (EDID).
 
-> Many monitors (Samsung included) only accept commands from the PC currently on screen.
-> That's why it needs to run on both: you always switch from the PC you're looking at.
+**One PC or both?** On the Samsung S3, one is enough to switch in both directions: the monitor also obeys the
+PC that isn't on screen, so it can bring the screen back. Install it on both if you want the shortcut on each.
+Other monitors may ignore the hidden PC, and then it has to run on both.
 
 ## Install
 
@@ -37,7 +37,7 @@ Run it on **both PCs**. Each PC learns which input it's on automatically (the mo
    (e.g. `C:\Users\<you>\Apps\ScreenSwap\`).
 2. Run it. An icon appears in the tray (check the `^` overflow area).
 3. Right-click → **Start with Windows** so it's always there.
-4. Repeat on the other PC.
+4. Optional: repeat on the other PC.
 
 Windows SmartScreen may warn about an unknown app the first time, since the exe isn't signed.
 You can build it yourself instead (see below).
@@ -52,7 +52,7 @@ Right-click → **Settings...** opens `%APPDATA%\ScreenSwap\settings.ini`:
 | `LabelA` / `LabelB` | `HDMI 1` / `HDMI 2` | Names shown in the menu. |
 | `Hotkey` | `Ctrl+Alt+S` | E.g. `Ctrl+Shift+F12`, `Win+Alt+1`. |
 | `LeftClick` | `panel` | `panel` opens the controls; `switch` switches right away. |
-| `ThisPcInput` | learned | The input this PC is connected to. |
+| `ThisPcInput` | detected | The input this PC is connected to. |
 
 Save the file and open the tray menu again to apply.
 
@@ -81,7 +81,9 @@ Other tools:
 
 ## DDC/CI codes used
 
-Mapped and tested (read and write) on a **Samsung S3 24" (LS24F32xG)**. Other monitors will differ.
+Mapped on a **Samsung S3 24" (LS24F32xG)**. Other monitors will differ.
+
+**Read and write:**
 
 | Menu setting | Code | Values |
 | --- | --- | --- |
@@ -94,21 +96,39 @@ Mapped and tested (read and write) on a **Samsung S3 24" (LS24F32xG)**. Other mo
 | White Balance R / G / B | `0x16` / `0x18` / `0x1A` | 0–100 (= menu -50…+50) |
 | Eye Saver Mode | `0x0A` | Off 0, Low 1, High 2 |
 | Screen Ratio | `0xDB` | Auto 0, Wide 1 |
+| Language | `0xCC` | DDC/CI standard values: English 2, Spanish 10, ... |
+
+**Read-only** (the monitor ignores writes):
+
+| Menu setting | Code | Values |
+| --- | --- | --- |
+| Display Time | `0x23` | 5 sec 0, 10 sec 1, 20 sec 2, 200 sec 3 |
+| Save Energy | `0xF7` | Off 0, On 1 |
+| Off Timer Plus > Turn Off After | `0x25` | hours, up to 23 |
+| PC/AV Mode | `0xE4` | PC 0, AV 1 (for the input on screen) |
+| Power LED On | `0x2C` | Working 0, Stand-by 1 |
 
 Notes:
 - A setting the monitor has greyed out reads as **253**.
 - **Eye Saver** locks Picture Mode, Brightness, Color Tone and White Balance (White Balance doesn't read 253,
   so the app locks it itself), and applies its own Contrast and Sharpness until it's turned off.
+- **Save Energy** locks Brightness.
+- In **AV mode**, Picture Mode has another list, and `0x2D` follows its order: Dynamic 0, Standard 1, Eco 2, Movie 3,
+  Game Standard 4, RPG 5, RTS 6, FPS 7, Sports 8, Original 9, Custom 10. Only Eco and Game Standard were tested;
+  the rest is inferred from the order.
 - Each **Picture Mode** keeps its own brightness, contrast, sharpness, color tone and white balance.
 - `0xDC` (standard "display mode") mirrors Picture Mode but **ignores writes**; `0x2D` works both ways.
 - **Not exposed** over DDC/CI: Color, Tint (even blind writes to `0x8A`/`0x90` are ignored), Contrast Enhancer,
-  Gamma, Shadow Detail, Color Space, Dynamic Brightness, Black Level, Response Time.
-- `0x2F` (locked in Entertain and Graphic) is still unidentified, probably in the System or OnScreen Display menus.
+  Gamma, Shadow Detail, Color Space, Dynamic Brightness, Black Level, Response Time, menu Transparency and
+  Position, Display Time Info, the Off Timer and Eco Timer switches, Auto Source Switch, Key Repeat Time,
+  Accessibility, Setup Custom Key.
+- `0x2F` (locked in Entertain and Graphic) is unidentified: nothing in the Picture, OnScreen Display or System
+  menus moves it.
 
 ## Troubleshooting
 
-- **"The monitor isn't answering"**: turn on **DDC/CI** in the monitor's on-screen menu
-  (on Samsung it's usually under *System*). Some docks, adapters and KVM switches block DDC/CI.
+- **"The monitor isn't answering"**: if the monitor's menu has a **DDC/CI** option, turn it
+  on (the Samsung S3 doesn't have one; it's always on). Some docks, adapters and KVM switches block DDC/CI.
 - **The switch works but nothing happens on the second PC**: check that `InputA`/`InputB` match your
   monitor (see input codes above).
 - **The hotkey doesn't work**: another program uses it. Pick a different one in Settings.

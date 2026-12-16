@@ -108,12 +108,12 @@ namespace ScreenSwap
         {
             if ((DateTime.Now - lastSwitch).TotalMilliseconds < 1500) return; // monitor is still switching
 
-            int current = ReadAndRemember();
+            int current = ReadInput();
             int target;
             if (current >= 0)
                 target = current == settings.InputA ? settings.InputB : settings.InputA;
             else if (settings.ThisPcInput >= 0)
-                target = settings.ThisPcInput; // monitor shows the other PC: try to pull it back here
+                target = settings.ThisPcInput; // probably showing the other PC: try to pull it back here
             else
             {
                 tray.ShowBalloonTip(4000, "Screen Swap",
@@ -137,13 +137,17 @@ namespace ScreenSwap
             ShowState(code);
         }
 
-        /// <summary>Reads the monitor's input; when it answers, that input is the one this PC is on.</summary>
-        int ReadAndRemember()
+        /// <summary>Reads which input is on screen, and makes sure we know which one this PC is on.</summary>
+        int ReadInput()
         {
             int current = Ddc.ReadInput();
-            if (current >= 0 && current != settings.ThisPcInput)
+            // The HDMI port is certain. Without it (DisplayPort, some adapters), assume that the PC was on screen
+            // the first time the app ran, and never change that guess: the monitor may answer the hidden PC too.
+            int mine = settings.InputForHdmiPort(Edid.HdmiPort());
+            if (mine < 0) mine = settings.ThisPcInput >= 0 ? settings.ThisPcInput : current;
+            if (mine >= 0 && mine != settings.ThisPcInput)
             {
-                settings.ThisPcInput = current;
+                settings.ThisPcInput = mine;
                 settings.Save();
             }
             return current;
@@ -158,7 +162,7 @@ namespace ScreenSwap
             }
             // Right after a switch the monitor is busy; trust what we sent.
             if ((DateTime.Now - lastSwitch).TotalMilliseconds < 3000) return;
-            ShowState(ReadAndRemember());
+            ShowState(ReadInput());
         }
 
         void RefreshOnHover()
@@ -183,7 +187,8 @@ namespace ScreenSwap
             startupItem.Checked = IsStartupEnabled();
 
             string tip = onThisPc ? "Screen Swap: showing this PC (" + thisLabel + ")"
-                                  : "Screen Swap: showing the other PC";
+                       : showing >= 0 ? "Screen Swap: showing the other PC (" + settings.LabelFor(showing) + ")"
+                       : "Screen Swap: the monitor isn't answering";
             tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
             SetIcon(ShortName(settings.ThisPcInput >= 0 ? thisLabel : "?"), onThisPc);
         }

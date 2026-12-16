@@ -15,12 +15,16 @@ namespace ScreenSwap
     {
         const byte VcpInput = 0x60, VcpPictureMode = 0x2D, VcpBrightness = 0x10, VcpContrast = 0x12,
                    VcpSharpness = 0x87, VcpEyeSaver = 0x0A, VcpColorTone = 0x14,
-                   VcpRed = 0x16, VcpGreen = 0x18, VcpBlue = 0x1A, VcpScreenRatio = 0xDB;
+                   VcpRed = 0x16, VcpGreen = 0x18, VcpBlue = 0x1A, VcpScreenRatio = 0xDB,
+                   VcpPcAvMode = 0xE4, VcpSaveEnergy = 0xF7; // these two are read-only on the S3
 
         static readonly byte[] AllCodes = { VcpInput, VcpPictureMode, VcpBrightness, VcpContrast, VcpSharpness,
-                                            VcpEyeSaver, VcpColorTone, VcpRed, VcpGreen, VcpBlue, VcpScreenRatio };
+                                            VcpEyeSaver, VcpColorTone, VcpRed, VcpGreen, VcpBlue, VcpScreenRatio,
+                                            VcpPcAvMode, VcpSaveEnergy };
 
         static readonly string[] PictureModes = { "Entertain", "Graphic", "Eco", "Game Standard", "RPG", "RTS", "FPS", "Sports", "Original", "Custom" };
+        // With "PC/AV Mode" set to AV the monitor has another list, and the numbers follow it.
+        static readonly string[] PictureModesAv = { "Dynamic", "Standard", "Eco", "Movie", "Game Standard", "RPG", "RTS", "FPS", "Sports", "Original", "Custom" };
         static readonly string[] ColorTones = { "Cool", "Standard", "Warm 1", "Warm 2" };
         static readonly string[] EyeSaverLevels = { "Off", "Low", "High" };
         static readonly string[] ScreenRatios = { "Auto", "Wide" };
@@ -292,7 +296,7 @@ namespace ScreenSwap
             var s = getSettings();
             if (!v.ContainsKey(VcpInput))
             {
-                status.Text = "The monitor is showing the other PC";
+                status.Text = "The monitor isn't answering";
                 switchButton.Text = "Bring the screen here";
                 switchButton.Enabled = s.ThisPcInput >= 0;
                 foreach (var r in rows) { r.Control.Enabled = false; r.Value.Text = ""; }
@@ -300,17 +304,21 @@ namespace ScreenSwap
             }
 
             int input = v[VcpInput][0] & 0xFF;
-            status.Text = input == s.ThisPcInput ? "Showing this PC  ·  " + s.LabelFor(input) : "Showing " + s.LabelFor(input);
+            // The monitor may answer while the other PC is on screen; the controls then change that PC's picture.
+            status.Text = (input == s.ThisPcInput ? "Showing this PC" : "Showing the other PC") + "  \u00b7  " + s.LabelFor(input);
             int target = input == s.InputA ? s.InputB : s.InputA;
-            switchButton.Text = "Switch to " + s.LabelFor(target);
+            switchButton.Text = target == s.ThisPcInput ? "Bring the screen here" : "Switch to " + s.LabelFor(target);
             switchButton.Enabled = true;
 
             int[] eye;
             bool eyeSaverOn = v.TryGetValue(VcpEyeSaver, out eye) && eye[0] > 0 && eye[0] <= eye[1];
-            foreach (var r in rows) ApplyRow(r, v, eyeSaverOn);
+            int[] saveEnergy, av;
+            bool saveEnergyOn = v.TryGetValue(VcpSaveEnergy, out saveEnergy) && saveEnergy[0] > 0;
+            pictureMode.Items = v.TryGetValue(VcpPcAvMode, out av) && av[0] == 1 ? PictureModesAv : PictureModes;
+            foreach (var r in rows) ApplyRow(r, v, eyeSaverOn, saveEnergyOn);
         }
 
-        void ApplyRow(Row r, Dictionary<byte, int[]> v, bool eyeSaverOn)
+        void ApplyRow(Row r, Dictionary<byte, int[]> v, bool eyeSaverOn, bool saveEnergyOn)
         {
             int[] val;
             if (!v.TryGetValue(r.Code, out val) || val[1] <= 0)
@@ -345,7 +353,10 @@ namespace ScreenSwap
                 r.Value.Text = "";
             }
 
-            if (locked) r.Value.Text = eyeSaverOn ? "Locked by Eye Saver" : "Locked";
+            if (locked)
+                r.Value.Text = eyeSaverOn && r.LockedByEyeSaver ? "Locked by Eye Saver"
+                             : saveEnergyOn && r.Code == VcpBrightness ? "Locked by Save Energy"
+                             : "Locked";
             r.Control.Enabled = !locked;
         }
 

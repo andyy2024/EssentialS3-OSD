@@ -113,7 +113,7 @@ namespace ScreenSwap
             {
                 foreach (var h in handles)
                 {
-                    if (TryRead(h) < 0) continue; // not answering (e.g. showing the other PC)
+                    if (TryRead(h) < 0) continue; // not answering (e.g. a laptop's own screen)
                     foreach (var code in codes)
                     {
                         int cur, max;
@@ -142,8 +142,8 @@ namespace ScreenSwap
         }
 
         /// <summary>
-        /// Returns the monitor's current input code, or -1 if no monitor answers
-        /// (usually because it is currently showing the other PC).
+        /// Returns the code of the input on screen, or -1 if no monitor answers (e.g. while it is switching).
+        /// An answer does NOT mean this PC is on screen: some monitors also answer the PC on the hidden input.
         /// </summary>
         public static int ReadInput()
         {
@@ -161,8 +161,8 @@ namespace ScreenSwap
 
         /// <summary>
         /// Sends the input-switch command. Goes to the first monitor that answers DDC/CI;
-        /// if none answers (monitor is showing the other PC) it is sent to all of them,
-        /// since some monitors still accept commands from an inactive input.
+        /// if none answers it is sent to all of them, since some monitors only refuse reads
+        /// from the input that isn't on screen.
         /// </summary>
         public static bool SetInput(int code)
         {

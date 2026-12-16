@@ -19,7 +19,7 @@ namespace ScreenSwap
         /// <summary>What a left-click on the tray icon does: "panel" (monitor controls) or "switch".</summary>
         public string LeftClick = "panel";
 
-        /// <summary>The input this PC is plugged into. Learned automatically; -1 = not known yet.</summary>
+        /// <summary>The input this PC is plugged into. Detected automatically; -1 = not known yet.</summary>
         public int ThisPcInput = -1;
 
         public static readonly string Folder = Path.Combine(
@@ -36,6 +36,25 @@ namespace ScreenSwap
             if (code == InputA) return LabelA;
             if (code == InputB) return LabelB;
             return "input " + code;
+        }
+
+        /// <summary>
+        /// Input code for an HDMI port number: the input whose name ends in that number ("HDMI 1"), or -1.
+        /// </summary>
+        public int InputForHdmiPort(int port)
+        {
+            if (port <= 0) return -1;
+            if (IsHdmi(LabelA, port)) return InputA;
+            if (IsHdmi(LabelB, port)) return InputB;
+            // Renamed inputs ("Work PC"): fall back on the known HDMI codes (Samsung, then the MCCS standard).
+            foreach (int code in new[] { 4 + port, 16 + port })
+                if (code == InputA || code == InputB) return code;
+            return -1;
+        }
+
+        static bool IsHdmi(string label, int port)
+        {
+            return label.Replace(" ", "").Equals("HDMI" + port, StringComparison.OrdinalIgnoreCase);
         }
 
         public static Settings Load()
@@ -85,7 +104,7 @@ namespace ScreenSwap
             sb.AppendLine("Hotkey=" + Hotkey);
             sb.AppendLine("# Left-click on the tray icon: panel (monitor controls) or switch (switch right away)");
             sb.AppendLine("LeftClick=" + LeftClick);
-            sb.AppendLine("# Learned automatically: the input this PC is connected to.");
+            sb.AppendLine("# Detected automatically: the input this PC is connected to.");
             sb.AppendLine("ThisPcInput=" + ThisPcInput);
             File.WriteAllText(FilePath, sb.ToString());
             LoadedStamp = File.GetLastWriteTimeUtc(FilePath);
