@@ -27,7 +27,7 @@ namespace EssentialS3Osd
             SetStyle(ControlStyles.Selectable, true);
             TabStop = true;
             Cursor = Cursors.Hand;
-            AccessibleName = "Theme and color";
+            AccessibleName = Lang.T("Theme and color");
             menu.ShowImageMargin = true;
             menu.ShowCheckMargin = true;
         }
@@ -53,14 +53,14 @@ namespace EssentialS3Osd
             for (int i = 0; i < Theme.ColorNames.Length; i++)
             {
                 string name = Theme.ColorNames[i];
-                Add(name, Swatch(Theme.Swatch(i)), i == Theme.ColorIndex(ColorName), () => ColorName = name);
+                Add(Lang.T(name), Swatch(Theme.Swatch(i)), i == Theme.ColorIndex(ColorName), () => ColorName = name);
             }
             menu.Items.Add(new ToolStripSeparator());
             int mode = Math.Max(0, Array.FindIndex(ModeValues, v => v.Equals(Mode, StringComparison.OrdinalIgnoreCase)));
             for (int i = 0; i < ModeNames.Length; i++)
             {
                 string value = ModeValues[i];
-                Add(ModeNames[i], null, i == mode, () => Mode = value);
+                Add(Lang.T(ModeNames[i]), null, i == mode, () => Mode = value);
             }
             menu.Show(this, new Point(Width, Height + (int)S(4)), ToolStripDropDownDirection.BelowLeft);
         }

@@ -4,55 +4,57 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
-using Microsoft.Win32;
+using Timer = System.Windows.Forms.Timer;
 
 namespace EssentialS3Osd
 {
     class TrayApp : ApplicationContext
     {
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string RunValue = "EssentialS3-OSD", OldRunValue = "ScreenSwap"; // the app used to be called Screen Swap
-
         [DllImport("user32.dll")]
         static extern bool DestroyIcon(IntPtr handle);
 
         readonly NotifyIcon tray;
         readonly ContextMenuStrip menu;
-        readonly ToolStripMenuItem switchItem, showAItem, showBItem, thisPcItem, startupItem;
+        readonly ToolStripMenuItem switchItem, panelItem, showAItem, showBItem, thisPcItem, startupItem, languageItem, settingsItem, uninstallItem, exitItem;
         readonly Hotkey hotkey;
         readonly DdcWorker worker;
-        readonly ControlPanel panel;
+        readonly EventWaitHandle showPanelEvent;
+        ControlPanel panel;
         Settings settings;
         IntPtr iconHandle = IntPtr.Zero;
         DateTime lastSwitch = DateTime.MinValue;
         DateTime lastHoverRefresh = DateTime.MinValue;
 
-        public TrayApp(bool showPanel)
+        public TrayApp(Settings loaded, bool showPanel)
         {
-            settings = Settings.Load();
-            MoveOldStartup();
+            settings = loaded;
             worker = new DdcWorker();
-            panel = new ControlPanel(worker, () => settings);
-            panel.SwitchRequested += delegate { Toggle(); };
 
             menu = new ContextMenuStrip();
-            switchItem = new ToolStripMenuItem("Switch screen", null, delegate { Toggle(); });
+            switchItem = new ToolStripMenuItem("", null, delegate { Toggle(); });
             switchItem.Font = new Font(switchItem.Font, FontStyle.Bold);
+            panelItem = new ToolStripMenuItem("", null, delegate { ShowPanel(); });
             showAItem = new ToolStripMenuItem("", null, delegate { SwitchTo(settings.InputA); });
             showBItem = new ToolStripMenuItem("", null, delegate { SwitchTo(settings.InputB); });
             thisPcItem = new ToolStripMenuItem("") { Enabled = false };
-            startupItem = new ToolStripMenuItem("Start with Windows", null, delegate { ToggleStartup(); });
-            menu.Items.Add(switchItem);
-            menu.Items.Add(new ToolStripMenuItem("Monitor controls...", null, delegate { ShowPanel(); }));
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(showAItem);
-            menu.Items.Add(showBItem);
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(thisPcItem);
-            menu.Items.Add(startupItem);
-            menu.Items.Add(new ToolStripMenuItem("Settings...", null, delegate { OpenSettings(); }));
-            menu.Items.Add(new ToolStripMenuItem("Exit", null, delegate { ExitThread(); }));
+            startupItem = new ToolStripMenuItem("", null, delegate { Startup.Toggle(settings); });
+            languageItem = new ToolStripMenuItem();
+            for (int i = 0; i < Lang.Names.Length; i++)
+            {
+                string code = Lang.Codes[i];
+                languageItem.DropDownItems.Add(new ToolStripMenuItem(Lang.Names[i], null, delegate { ChooseLanguage(code); }) { Tag = code });
+            }
+            settingsItem = new ToolStripMenuItem("", null, delegate { OpenSettings(); });
+            uninstallItem = new ToolStripMenuItem("", null, delegate { Uninstall(); }) { Available = Uninstaller() != null };
+            exitItem = new ToolStripMenuItem("", null, delegate { ExitThread(); });
+            menu.Items.AddRange(new ToolStripItem[]
+            {
+                switchItem, panelItem, new ToolStripSeparator(),
+                showAItem, showBItem, new ToolStripSeparator(),
+                thisPcItem, startupItem, languageItem, settingsItem, uninstallItem, exitItem
+            });
             menu.Opening += delegate { RefreshAll(); };
 
             tray = new NotifyIcon { ContextMenuStrip = menu, Visible = true };
@@ -68,19 +70,25 @@ namespace EssentialS3Osd
             hotkey.Pressed += delegate { Toggle(); };
             RegisterHotkey();
 
+            ApplyLanguage();
             RefreshAll();
+
+            // Opening the app again while it's running shows the panel.
+            var ui = SynchronizationContext.Current;
+            showPanelEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowPanelEvent);
+            ThreadPool.RegisterWaitForSingleObject(showPanelEvent, delegate { ui.Post(delegate { ShowPanelInCorner(); }, null); }, null, -1, false);
 
             // --panel opens the monitor controls right away (handy for a desktop shortcut).
             if (showPanel)
             {
                 var timer = new Timer { Interval = 300 };
-                timer.Tick += delegate { timer.Dispose(); panel.ShowNear(new Point(Screen.PrimaryScreen.WorkingArea.Right, Screen.PrimaryScreen.WorkingArea.Bottom)); };
+                timer.Tick += delegate { timer.Dispose(); ShowPanelInCorner(); };
                 timer.Start();
             }
 
             if (settings.IsNew)
-                tray.ShowBalloonTip(5000, "Monitor Control Panel is running",
-                    "Click this icon or press " + settings.Hotkey + " to switch the monitor to the other PC.",
+                tray.ShowBalloonTip(5000, Lang.T("Monitor Control Panel is running"),
+                    Lang.T("Click this icon or press {0} to switch the monitor to the other PC.", settings.Hotkey),
                     ToolTipIcon.Info);
         }
 
@@ -97,11 +105,42 @@ namespace EssentialS3Osd
             panel.ShowNear(Cursor.Position);
         }
 
+        void ShowPanelInCorner()
+        {
+            var area = Screen.PrimaryScreen.WorkingArea;
+            panel.ShowNear(new Point(area.Right, area.Bottom));
+        }
+
+        /// <summary>Puts every text in the current language. The panel is made again because its texts never change.</summary>
+        void ApplyLanguage()
+        {
+            if (panel != null) panel.Dispose();
+            panel = new ControlPanel(worker, () => settings);
+            panel.SwitchRequested += delegate { Toggle(); };
+
+            panelItem.Text = Lang.T("Monitor controls...");
+            startupItem.Text = Lang.T("Start with Windows");
+            languageItem.Text = Lang.T("Language");
+            settingsItem.Text = Lang.T("Settings...");
+            uninstallItem.Text = Lang.T("Uninstall...");
+            exitItem.Text = Lang.T("Exit");
+            foreach (ToolStripMenuItem item in languageItem.DropDownItems) item.Checked = (string)item.Tag == Lang.Current;
+        }
+
+        void ChooseLanguage(string code)
+        {
+            settings.Language = code;
+            settings.Save();
+            Lang.Use(code);
+            ApplyLanguage();
+            RefreshAll();
+        }
+
         void RegisterHotkey()
         {
             string error;
             if (!hotkey.Register(settings.Hotkey, out error))
-                tray.ShowBalloonTip(5000, "Monitor Control Panel", error + " Change it under Settings.", ToolTipIcon.Warning);
+                tray.ShowBalloonTip(5000, "Monitor Control Panel", error, ToolTipIcon.Warning);
         }
 
         /// <summary>Switch the monitor to whichever input is not the one it's showing now.</summary>
@@ -118,7 +157,7 @@ namespace EssentialS3Osd
             else
             {
                 tray.ShowBalloonTip(4000, "Monitor Control Panel",
-                    "The monitor isn't answering. Make sure DDC/CI is turned on in the monitor's menu.",
+                    Lang.T("The monitor isn't answering. Make sure DDC/CI is turned on in the monitor's menu."),
                     ToolTipIcon.Warning);
                 return;
             }
@@ -131,7 +170,7 @@ namespace EssentialS3Osd
             if (!Ddc.SetInput(code))
             {
                 tray.ShowBalloonTip(4000, "Monitor Control Panel",
-                    "The monitor didn't accept the switch to " + settings.LabelFor(code) + ".",
+                    Lang.T("The monitor didn't accept the switch to {0}.", settings.LabelFor(code)),
                     ToolTipIcon.Warning);
                 return;
             }
@@ -159,6 +198,9 @@ namespace EssentialS3Osd
             if (settings.ChangedOnDisk())
             {
                 settings = Settings.Load();
+                string before = Lang.Current;
+                Lang.Use(settings.Language);
+                if (Lang.Current != before) ApplyLanguage();
                 RegisterHotkey();
             }
             // Right after a switch the monitor is busy; trust what we sent.
@@ -177,19 +219,20 @@ namespace EssentialS3Osd
         void ShowState(int showing)
         {
             bool onThisPc = showing >= 0 && showing == settings.ThisPcInput;
-            string thisLabel = settings.ThisPcInput >= 0 ? settings.LabelFor(settings.ThisPcInput) : "unknown";
+            string thisLabel = settings.ThisPcInput >= 0 ? settings.LabelFor(settings.ThisPcInput) : Lang.T("unknown");
 
-            switchItem.Text = "Switch screen\t" + settings.Hotkey;
-            showAItem.Text = "Show " + settings.LabelA + (settings.InputA == settings.ThisPcInput ? " (this PC)" : "");
-            showBItem.Text = "Show " + settings.LabelB + (settings.InputB == settings.ThisPcInput ? " (this PC)" : "");
+            switchItem.Text = Lang.T("Switch screen") + "\t" + settings.Hotkey;
+            showAItem.Text = Lang.T(settings.InputA == settings.ThisPcInput ? "Show {0} (this PC)" : "Show {0}", settings.LabelA);
+            showBItem.Text = Lang.T(settings.InputB == settings.ThisPcInput ? "Show {0} (this PC)" : "Show {0}", settings.LabelB);
             showAItem.Checked = showing == settings.InputA;
             showBItem.Checked = showing == settings.InputB;
-            thisPcItem.Text = "This PC is on " + thisLabel;
-            startupItem.Checked = IsStartupEnabled();
+            thisPcItem.Text = Lang.T("This PC is on {0}", thisLabel);
+            startupItem.Checked = Startup.IsEnabled(settings);
 
-            string tip = onThisPc ? "Monitor Control Panel: showing this PC (" + thisLabel + ")"
-                       : showing >= 0 ? "Monitor Control Panel: showing the other PC (" + settings.LabelFor(showing) + ")"
-                       : "Monitor Control Panel: the monitor isn't answering";
+            string tip = "Monitor Control Panel: " +
+                (onThisPc ? Lang.T("showing this PC ({0})", thisLabel)
+                : showing >= 0 ? Lang.T("showing the other PC ({0})", settings.LabelFor(showing))
+                : Lang.T("the monitor isn't answering"));
             tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
             SetIcon(ShortName(settings.ThisPcInput >= 0 ? thisLabel : "?"), onThisPc);
         }
@@ -237,42 +280,30 @@ namespace EssentialS3Osd
             }
         }
 
-        /// <summary>"Start with Windows" set up under the old name would point to a file that no longer exists.</summary>
-        static void MoveOldStartup()
-        {
-            using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
-            {
-                if (key.GetValue(OldRunValue) == null) return;
-                key.SetValue(RunValue, "\"" + Application.ExecutablePath + "\"");
-                key.DeleteValue(OldRunValue, false);
-            }
-        }
-
-        static bool IsStartupEnabled()
-        {
-            using (var key = Registry.CurrentUser.OpenSubKey(RunKey))
-                return key != null && key.GetValue(RunValue) != null;
-        }
-
-        void ToggleStartup()
-        {
-            using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
-            {
-                if (key.GetValue(RunValue) != null) key.DeleteValue(RunValue, false);
-                else key.SetValue(RunValue, "\"" + Application.ExecutablePath + "\"");
-            }
-            startupItem.Checked = IsStartupEnabled();
-        }
-
         void OpenSettings()
         {
             if (!System.IO.File.Exists(Settings.FilePath)) settings.Save();
             Process.Start("notepad.exe", "\"" + Settings.FilePath + "\"");
         }
 
+        /// <summary>The uninstaller that Setup puts next to the app, or null if the app wasn't installed with it.</summary>
+        static string Uninstaller()
+        {
+            var files = System.IO.Directory.GetFiles(Application.StartupPath, "unins*.exe");
+            return files.Length > 0 ? files[files.Length - 1] : null;
+        }
+
+        /// <summary>The uninstaller asks for confirmation, and for admin permission if it needs it. Then it closes the app.</summary>
+        void Uninstall()
+        {
+            try { Process.Start(Uninstaller()); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Monitor Control Panel", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        }
+
         protected override void ExitThreadCore()
         {
             hotkey.Dispose();
+            showPanelEvent.Dispose();
             worker.Dispose();
             panel.Dispose();
             tray.Visible = false;

@@ -44,6 +44,9 @@ namespace EssentialS3Osd
         [DllImport("user32.dll")]
         static extern IntPtr GetForegroundWindow();
 
+        [DllImport("user32.dll")]
+        static extern short GetAsyncKeyState(int key);
+
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         static extern IntPtr FindWindow(string className, string title);
 
@@ -83,6 +86,7 @@ namespace EssentialS3Osd
         int edge, mainLeft;
         bool anchoredBottom = true, sideColumn, columnOnLeft;
         int readGeneration;
+        readonly System.Windows.Forms.Timer unfocusedTimer = new System.Windows.Forms.Timer { Interval = 50 };
 
         public event EventHandler SwitchRequested;
 
@@ -106,7 +110,7 @@ namespace EssentialS3Osd
 
             title = NewLabel("Monitor Control Panel", new Font("Segoe UI Semibold", 11f));
             status = NewLabel("", Font);
-            switchButton = new FlatButton { Text = "Switch", Font = new Font("Segoe UI Semibold", 9.5f) };
+            switchButton = new FlatButton { Text = Lang.T("Switch"), Font = new Font("Segoe UI Semibold", 9.5f) };
             switchButton.Click += delegate
             {
                 Hide();
@@ -123,10 +127,10 @@ namespace EssentialS3Osd
                 ApplyTheme();
             };
             themeDot.Menu.Closed += OnListClosed;
-            tips.SetToolTip(themeDot, "Theme and color");
+            tips.SetToolTip(themeDot, Lang.T("Theme and color"));
             Controls.AddRange(new Control[] { title, status, switchButton, themeDot });
 
-            pictureMode = new Dropdown { Items = PictureModes, Font = Font };
+            pictureMode = new Dropdown { Items = Lang.All(PictureModes), Font = Font };
             pictureMode.UserChanged += delegate { WriteAndRefresh(VcpPictureMode, pictureMode.SelectedIndex); };
             pictureMode.Menu.Closed += OnListClosed;
             pictureRow = AddRow(VcpPictureMode, "Picture mode", pictureMode, true, 0, false);
@@ -135,11 +139,11 @@ namespace EssentialS3Osd
             AddSlider(VcpContrast, "Contrast", false, 0, false);
             AddSlider(VcpSharpness, "Sharpness", false, 0, false);
 
-            var eye = new Segmented { Items = EyeSaverLevels, Font = Font };
+            var eye = new Segmented { Items = Lang.All(EyeSaverLevels), Font = Font };
             eye.UserChanged += delegate { WriteAndRefresh(VcpEyeSaver, eye.SelectedIndex); };
             eyeRow = AddRow(VcpEyeSaver, "Eye Saver", eye, false, 0, false);
 
-            var tone = new Segmented { Items = ColorTones, Font = Font };
+            var tone = new Segmented { Items = Lang.All(ColorTones), Font = Font };
             tone.UserChanged += delegate { worker.Write(VcpColorTone, tone.SelectedIndex); };
             AddRow(VcpColorTone, "Color tone", tone, true, 0, false);
 
@@ -152,7 +156,7 @@ namespace EssentialS3Osd
             AddSlider(VcpGreen, "Green", true, 50, true);
             AddSlider(VcpBlue, "Blue", true, 50, true);
 
-            var ratio = new Segmented { Items = ScreenRatios, Font = Font };
+            var ratio = new Segmented { Items = Lang.All(ScreenRatios), Font = Font };
             ratio.UserChanged += delegate { worker.Write(VcpScreenRatio, ratio.SelectedIndex); };
             AddRow(VcpScreenRatio, "Screen ratio", ratio, false, 0, true);
 
@@ -162,7 +166,7 @@ namespace EssentialS3Osd
             Controls.Add(infoToggle);
             for (int i = 0; i < InfoNames.Length; i++)
             {
-                infoNames[i] = NewLabel(InfoNames[i], Font);
+                infoNames[i] = NewLabel(Lang.T(InfoNames[i]), Font);
                 infoValues[i] = NewLabel("", Font);
                 infoValues[i].TextAlign = ContentAlignment.MiddleRight;
                 Controls.AddRange(new Control[] { infoNames[i], infoValues[i] });
@@ -170,6 +174,8 @@ namespace EssentialS3Osd
 
             hint = NewLabel("", new Font("Segoe UI", 8.25f));
             Controls.Add(hint);
+
+            unfocusedTimer.Tick += delegate { CloseIfClickedElsewhere(); };
 
             DoLayout();
             foreach (var r in rows) r.Control.Enabled = false;
@@ -184,7 +190,7 @@ namespace EssentialS3Osd
         {
             var row = new Row
             {
-                Code = code, Name = NewLabel(name, Font), Value = NewLabel("", Font), Control = control,
+                Code = code, Name = NewLabel(Lang.T(name), Font), Value = NewLabel("", Font), Control = control,
                 LockedByEyeSaver = lockedByEyeSaver, Offset = offset, Advanced = advanced
             };
             row.Value.TextAlign = ContentAlignment.MiddleRight;
@@ -226,7 +232,7 @@ namespace EssentialS3Osd
             foreach (var r in rows) if (!r.Advanced) y = PlaceRow(r, main, y);
 
             advancedToggle.Bounds = new Rectangle(P(main + Pad), P(y), P(Inner), P(24));
-            advancedToggle.Text = (advancedOpen ? "\u25BE  " : "\u25B8  ") + "Advanced: white balance, screen ratio";
+            advancedToggle.Text = (advancedOpen ? "\u25BE  " : "\u25B8  ") + Lang.T("Advanced: white balance, screen ratio");
             y += 30;
             int sy = sideColumn ? Pad : y;
             foreach (var r in rows)
@@ -238,7 +244,7 @@ namespace EssentialS3Osd
             if (sideColumn) sideBottom = sy; else y = sy;
 
             infoToggle.Bounds = new Rectangle(P(main + Pad), P(y), P(Inner), P(24));
-            infoToggle.Text = (infoOpen ? "\u25BE  " : "\u25B8  ") + "Monitor info";
+            infoToggle.Text = (infoOpen ? "\u25BE  " : "\u25B8  ") + Lang.T("Monitor info");
             y += 28;
             sy = sideColumn ? Pad : y;
             for (int i = 0; i < InfoNames.Length; i++)
@@ -349,7 +355,7 @@ namespace EssentialS3Osd
                 };
                 OnUi(() =>
                 {
-                    for (int i = 0; i < values.Length; i++) infoValues[i].Text = values[i].Length > 0 ? values[i] : "Not reported";
+                    for (int i = 0; i < values.Length; i++) infoValues[i].Text = values[i].Length > 0 ? values[i] : Lang.T("Not reported");
                 });
             });
         }
@@ -359,7 +365,7 @@ namespace EssentialS3Osd
             int[] r;
             if (!v.TryGetValue(code, out r)) return "";
             int n = r[0] & 0xFF;
-            return n < names.Length ? names[n] : "Unknown (" + n + ")";
+            return n < names.Length ? Lang.T(names[n]) : Lang.T("Unknown ({0})", n);
         }
 
         void ApplyTheme()
@@ -412,12 +418,14 @@ namespace EssentialS3Osd
         public void ShowNear(Point anchor)
         {
             ApplyTheme();
-            hint.Text = "Tip: " + getSettings().Hotkey + " switches from anywhere";
+            hint.Text = Lang.T("Tip: {0} switches from anywhere", getSettings().Hotkey);
             SetArea(anchor, Screen.FromPoint(anchor).WorkingArea, TaskbarAt(anchor));
             Arrange();
             Show();
             Activate();
             SetForegroundWindow(Handle);
+            ClickedSinceLastCall(); // forget the click that opened the panel
+            unfocusedTimer.Start();
             RefreshFromMonitor(0);
             if (infoOpen) LoadInfo();
         }
@@ -426,7 +434,7 @@ namespace EssentialS3Osd
         public void RefreshFromMonitor(int delayMs)
         {
             int gen = ++readGeneration;
-            if (delayMs == 0) status.Text = "Reading the monitor...";
+            if (delayMs == 0) status.Text = Lang.T("Reading the monitor...");
             worker.Run(() =>
             {
                 if (delayMs > 0) Thread.Sleep(delayMs);
@@ -464,8 +472,8 @@ namespace EssentialS3Osd
             var s = getSettings();
             if (!v.ContainsKey(VcpInput))
             {
-                status.Text = "The monitor isn't answering";
-                switchButton.Text = "Bring the screen here";
+                status.Text = Lang.T("The monitor isn't answering");
+                switchButton.Text = Lang.T("Bring the screen here");
                 switchButton.Enabled = s.ThisPcInput >= 0;
                 foreach (var r in rows) { r.Control.Enabled = false; r.Value.Text = ""; }
                 return;
@@ -473,16 +481,16 @@ namespace EssentialS3Osd
 
             int input = v[VcpInput][0] & 0xFF;
             // The monitor may answer while the other PC is on screen; the controls then change that PC's picture.
-            status.Text = (input == s.ThisPcInput ? "Showing this PC" : "Showing the other PC") + "  \u00b7  " + s.LabelFor(input);
+            status.Text = Lang.T(input == s.ThisPcInput ? "Showing this PC" : "Showing the other PC") + "  \u00b7  " + s.LabelFor(input);
             int target = input == s.InputA ? s.InputB : s.InputA;
-            switchButton.Text = target == s.ThisPcInput ? "Bring the screen here" : "Switch to " + s.LabelFor(target);
+            switchButton.Text = target == s.ThisPcInput ? Lang.T("Bring the screen here") : Lang.T("Switch to {0}", s.LabelFor(target));
             switchButton.Enabled = true;
 
             int[] eye;
             bool eyeSaverOn = v.TryGetValue(VcpEyeSaver, out eye) && eye[0] > 0 && eye[0] <= eye[1];
             int[] saveEnergy, av;
             bool saveEnergyOn = v.TryGetValue(VcpSaveEnergy, out saveEnergy) && saveEnergy[0] > 0;
-            pictureMode.Items = v.TryGetValue(VcpPcAvMode, out av) && av[0] == 1 ? PictureModesAv : PictureModes;
+            pictureMode.Items = v.TryGetValue(VcpPcAvMode, out av) && av[0] == 1 ? Lang.All(PictureModesAv) : Lang.All(PictureModes);
             foreach (var r in rows) ApplyRow(r, v, eyeSaverOn, saveEnergyOn);
         }
 
@@ -492,7 +500,7 @@ namespace EssentialS3Osd
             if (!v.TryGetValue(r.Code, out val) || val[1] <= 0)
             {
                 r.Control.Enabled = false;
-                r.Value.Text = "Not available";
+                r.Value.Text = Lang.T("Not available");
                 return;
             }
             int cur = val[0], max = val[1];
@@ -517,15 +525,40 @@ namespace EssentialS3Osd
             else if (drop != null)
             {
                 drop.SelectedIndex = cur < drop.Items.Length ? cur : -1;
-                drop.Placeholder = cur > max ? "" : "Mode " + cur;
+                drop.Placeholder = cur > max ? "" : Lang.T("Mode {0}", cur);
                 r.Value.Text = "";
             }
 
             if (locked)
-                r.Value.Text = eyeSaverOn && r.LockedByEyeSaver ? "Locked by Eye Saver"
+                r.Value.Text = Lang.T(eyeSaverOn && r.LockedByEyeSaver ? "Locked by Eye Saver"
                              : saveEnergyOn && r.Code == VcpBrightness ? "Locked by Save Energy"
-                             : "Locked";
+                             : "Locked");
             r.Control.Enabled = !locked;
+        }
+
+        /// <summary>
+        /// Windows may refuse to give the panel the focus when something else opens it, like the installer. It can't lose
+        /// what it doesn't have, so OnDeactivate won't close it: until it gets the focus, watch for clicks elsewhere.
+        /// </summary>
+        void CloseIfClickedElsewhere()
+        {
+            if (!Visible || GetForegroundWindow() == Handle) { unfocusedTimer.Stop(); return; }
+            if (pictureMode.IsOpen || themeDot.IsOpen) return;
+            if (ClickedSinceLastCall() && !Bounds.Contains(Cursor.Position)) Hide();
+        }
+
+        static bool ClickedSinceLastCall()
+        {
+            bool clicked = false;
+            foreach (int button in new[] { 1, 2, 4 }) // left, right and middle
+                if (GetAsyncKeyState(button) != 0) clicked = true;
+            return clicked;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) unfocusedTimer.Dispose();
+            base.Dispose(disposing);
         }
 
         protected override void OnDeactivate(EventArgs e)

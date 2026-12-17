@@ -22,6 +22,12 @@ namespace EssentialS3Osd
         /// <summary>Panel look: "auto" (same as Windows), "light" or "dark", and the accent color.</summary>
         public string Theme = "auto", Color = "Blue";
 
+        /// <summary>"en", "es", or "auto" for the one picked in the installer (or the one in Windows if there's none).</summary>
+        public string Language = "auto";
+
+        /// <summary>False = this profile doesn't want the app at sign-in. Only used when installed for all users.</summary>
+        public bool StartWithWindows = true;
+
         /// <summary>The input this PC is plugged into. Detected automatically; -1 = not known yet.</summary>
         public int ThisPcInput = -1;
 
@@ -38,7 +44,7 @@ namespace EssentialS3Osd
         {
             if (code == InputA) return LabelA;
             if (code == InputB) return LabelB;
-            return "input " + code;
+            return Lang.T("input {0}", code);
         }
 
         /// <summary>
@@ -101,6 +107,8 @@ namespace EssentialS3Osd
                     case "leftclick": s.LeftClick = val; break;
                     case "theme": s.Theme = val; break;
                     case "color": s.Color = val; break;
+                    case "language": s.Language = val; break;
+                    case "startwithwindows": s.StartWithWindows = !val.Equals("no", StringComparison.OrdinalIgnoreCase); break;
                     case "thispcinput": s.ThisPcInput = ParseCode(val, -1); break;
                 }
             }
@@ -126,10 +134,23 @@ namespace EssentialS3Osd
             sb.AppendLine("# Panel look. Theme: auto, light or dark. Color: Blue, Purple, Pink, Red, Orange or Green");
             sb.AppendLine("Theme=" + Theme);
             sb.AppendLine("Color=" + Color);
+            sb.AppendLine("# en, es, or auto: the language picked in the installer, or the one in Windows");
+            sb.AppendLine("Language=" + Language);
+            sb.AppendLine("# yes or no. Only used when the app is installed for all users");
+            sb.AppendLine("StartWithWindows=" + (StartWithWindows ? "yes" : "no"));
             sb.AppendLine("# Detected automatically: the input this PC is connected to.");
             sb.AppendLine("ThisPcInput=" + ThisPcInput);
             File.WriteAllText(FilePath, sb.ToString());
             LoadedStamp = File.GetLastWriteTimeUtc(FilePath);
+        }
+
+        /// <summary>What was just picked in the installer wins over what this profile had chosen before.</summary>
+        public void UseInstallerChoices()
+        {
+            if (Language == "auto" && StartWithWindows) return;
+            Language = "auto";
+            StartWithWindows = true;
+            Save();
         }
 
         public bool ChangedOnDisk()

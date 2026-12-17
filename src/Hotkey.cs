@@ -33,12 +33,12 @@ namespace EssentialS3Osd
             Keys key;
             if (!TryParse(text, out mods, out key))
             {
-                error = "Couldn't understand the hotkey \"" + text + "\".";
+                error = Lang.T("Couldn't understand the hotkey \"{0}\". Change it under Settings.", text);
                 return false;
             }
             if (!RegisterHotKey(Handle, HotkeyId, mods | MOD_NOREPEAT, (uint)key))
             {
-                error = "The hotkey " + text + " is already used by another program.";
+                error = Lang.T("The hotkey {0} is already used by another program. Change it under Settings.", text);
                 return false;
             }
             registered = true;
