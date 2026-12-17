@@ -6,6 +6,7 @@ using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
 using Timer = System.Windows.Forms.Timer;
 
 namespace EssentialS3Osd
@@ -21,6 +22,7 @@ namespace EssentialS3Osd
         readonly Hotkey hotkey;
         readonly DdcWorker worker;
         readonly EventWaitHandle showPanelEvent;
+        readonly Timer returnTimer;
         ControlPanel panel;
         Settings settings;
         IntPtr iconHandle = IntPtr.Zero;
@@ -78,6 +80,11 @@ namespace EssentialS3Osd
             showPanelEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowPanelEvent);
             ThreadPool.RegisterWaitForSingleObject(showPanelEvent, delegate { ui.Post(delegate { ShowPanelInCorner(); }, null); }, null, -1, false);
 
+            // The monitor doesn't answer while another profile is on screen: read it again when coming back to this one.
+            returnTimer = new Timer { Interval = 1500 };
+            returnTimer.Tick += delegate { returnTimer.Stop(); RefreshAll(); };
+            SystemEvents.SessionSwitch += OnSessionSwitch;
+
             // --panel opens the monitor controls right away (handy for a desktop shortcut).
             if (showPanel)
             {
@@ -90,6 +97,11 @@ namespace EssentialS3Osd
                 tray.ShowBalloonTip(5000, Lang.T("Monitor Control Panel is running"),
                     Lang.T("Click this icon or press {0} to switch the monitor to the other PC.", settings.Hotkey),
                     ToolTipIcon.Info);
+        }
+
+        void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+        {
+            if (e.Reason == SessionSwitchReason.ConsoleConnect) returnTimer.Start();
         }
 
         void TogglePanel()
@@ -302,6 +314,8 @@ namespace EssentialS3Osd
 
         protected override void ExitThreadCore()
         {
+            SystemEvents.SessionSwitch -= OnSessionSwitch;
+            returnTimer.Dispose();
             hotkey.Dispose();
             showPanelEvent.Dispose();
             worker.Dispose();

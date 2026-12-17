@@ -4,7 +4,7 @@
 
 # Monitor Control Panel for Samsung Essential S3
 
-![Version](https://img.shields.io/badge/version-1.1.0-2563eb?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.1.1-2563eb?style=flat-square)
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-2563eb?style=flat-square)
 [![License](https://img.shields.io/badge/license-MIT-2563eb?style=flat-square)](LICENSE)
 

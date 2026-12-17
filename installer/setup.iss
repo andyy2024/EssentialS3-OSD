@@ -98,6 +98,13 @@ const
 { Windows' own function: Inno Setup's Exec and ShellExec refuse to start Setup itself. }
 function ShellExecute(Wnd: HWND; Verb, FileName, Params, Dir: String; Show: Integer): UINT_PTR;
   external 'ShellExecuteW@shell32.dll stdcall';
+function GetCurrentProcessId: DWORD;
+  external 'GetCurrentProcessId@kernel32.dll stdcall';
+function ProcessIdToSessionId(ProcessId: DWORD; var SessionId: DWORD): BOOL;
+  external 'ProcessIdToSessionId@kernel32.dll stdcall';
+
+var
+  SessionsToReopen: TArrayOfInteger;
 
 function HasParam(Name: String): Boolean;
 var
@@ -147,10 +154,81 @@ begin
   if CurPageID = wpSelectTasks then WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
 end;
 
+{ Windows sessions, other than this one, where the app is running: one for each profile that is signed in. }
+function OtherSessions: TArrayOfInteger;
+var
+  Wmi, Processes, Process: Variant;
+  Own: DWORD;
+  I, Session: Integer;
+begin
+  SetArrayLength(Result, 0);
+  if not ProcessIdToSessionId(GetCurrentProcessId, Own) then Exit;
+  Wmi := CreateOleObject('WbemScripting.SWbemLocator');
+  Wmi := Wmi.ConnectServer('.', 'root\cimv2');
+  Processes := Wmi.ExecQuery('SELECT SessionId FROM Win32_Process WHERE Name = ''{#Exe}''');
+  for I := 0 to Processes.Count - 1 do
+  begin
+    Process := Processes.ItemIndex(I);
+    Session := Process.SessionId;
+    if Session = Own then Continue;
+    SetArrayLength(Result, GetArrayLength(Result) + 1);
+    Result[GetArrayLength(Result) - 1] := Session;
+  end;
+end;
+
+{ Opens the app in SessionsToReopen. Only Windows can start a program in another profile's session, so it's done with a
+  scheduled task for the Users group, which is deleted right after. }
+procedure ReopenApp;
+var
+  Service, Folder, Definition, Action, Task: Variant;
+  I: Integer;
+begin
+  Service := CreateOleObject('Schedule.Service');
+  Service.Connect;
+  Definition := Service.NewTask(0);
+  Definition.Principal.GroupId := 'S-1-5-32-545';
+  Definition.Principal.LogonType := 4; { TASK_LOGON_GROUP }
+  { A task's defaults are for background jobs: they'd close the app after 3 days or on battery, and allow only one copy. }
+  Definition.Settings.ExecutionTimeLimit := 'PT0S';
+  Definition.Settings.DisallowStartIfOnBatteries := False;
+  Definition.Settings.StopIfGoingOnBatteries := False;
+  Definition.Settings.Priority := 5;
+  Definition.Settings.MultipleInstances := 0; { TASK_INSTANCES_PARALLEL }
+  Action := Definition.Actions.Create(0);
+  Action.Path := ExpandConstant('{app}\{#Exe}');
+
+  Folder := Service.GetFolder('\');
+  Task := Folder.RegisterTaskDefinition('{#Name} Setup', Definition, 6, Unassigned, Unassigned, 4); { 6 = create or update }
+  try
+    for I := 0 to GetArrayLength(SessionsToReopen) - 1 do
+      Task.RunEx(Unassigned, 4, SessionsToReopen[I], ''); { 4 = TASK_RUN_USE_SESSION_ID }
+    for I := 1 to 10 do
+      if GetArrayLength(OtherSessions) < GetArrayLength(SessionsToReopen) then Sleep(500);
+  finally
+    Folder.DeleteTask('{#Name} Setup', 0);
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  CloseApp;
   Result := '';
+  try
+    if IsAdminInstallMode then SessionsToReopen := OtherSessions;
+  except
+    Log(GetExceptionMessage);
+  end;
+  CloseApp;
+end;
+
+{ In this session, the box in the last page opens it. }
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep <> ssPostInstall) or (GetArrayLength(SessionsToReopen) = 0) then Exit;
+  try
+    ReopenApp;
+  except
+    Log(GetExceptionMessage); { it will start the next time they sign in }
+  end;
 end;
 
 { Deletes the app, retrying for 5 seconds in case something like an antivirus has it open. }
