@@ -11,7 +11,7 @@
 A small Windows app to control a **Samsung Essential S3 24" (LS24F320GANXZA)** monitor from the PC:<br>
 switch the screen between two PCs and change the picture settings without using the monitor's joystick.
 
-[**Download**](dist/EssentialS3-OSD.exe?raw=true) · [Compatibility](#compatibility) · [Settings](#settings) · [Monitor findings](docs/monitor-findings.md)
+[**Download**](https://github.com/andyy2024/EssentialS3-OSD/releases/latest/download/EssentialS3-OSD.exe) · [Compatibility](#compatibility) · [Settings](#settings) · [Monitor findings](docs/monitor-findings.md)
 
 <br>
 
@@ -69,7 +69,7 @@ and DisplayPort cables.
 
 ## Install
 
-1. [Download `EssentialS3-OSD.exe`](dist/EssentialS3-OSD.exe?raw=true) and put it in a permanent folder.
+1. [Download `EssentialS3-OSD.exe`](https://github.com/andyy2024/EssentialS3-OSD/releases/latest/download/EssentialS3-OSD.exe) and put it in a permanent folder.
 2. Run it. Its icon appears in the tray; check the `^` area if you don't see it.
 3. Right-click the icon and choose **Start with Windows**.
 
