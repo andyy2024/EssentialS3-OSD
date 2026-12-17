@@ -4,14 +4,14 @@
 
 # Monitor Control Panel for Samsung Essential S3
 
-![Version](https://img.shields.io/badge/version-1.0.0-2563eb?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.1.0-2563eb?style=flat-square)
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-2563eb?style=flat-square)
 [![License](https://img.shields.io/badge/license-MIT-2563eb?style=flat-square)](LICENSE)
 
 A small Windows app to control a **Samsung Essential S3 24" (LS24F320GANXZA)** monitor from the PC:<br>
 switch the screen between two PCs and change the picture settings without using the monitor's joystick.
 
-[**Download**](https://github.com/andyy2024/EssentialS3-OSD/releases/latest/download/EssentialS3-OSD.exe) · [Compatibility](#compatibility) · [Settings](#settings) · [Monitor findings](docs/monitor-findings.md)
+[**Download**](https://github.com/andyy2024/EssentialS3-OSD/releases/latest/download/EssentialS3-OSD-Setup.exe) · [Compatibility](#compatibility) · [Settings](#settings) · [Monitor findings](docs/monitor-findings.md)
 
 <br>
 
@@ -54,7 +54,8 @@ the app just sends those same codes from the PC to the Monitor itself.
   screen back while the other PC is showing.
 - Changes picture mode, brightness, contrast, sharpness, Eye Saver, color tone, white balance and screen ratio.
 - Detects which HDMI input the PC is plugged into.
-- It's a single file under 100 KB that doesn't need installing and doesn't use the network.
+- In English and Spanish.
+- It's small (under 100 KB once installed) and doesn't use the network.
 
 ## Compatibility
 
@@ -69,11 +70,17 @@ and DisplayPort cables.
 
 ## Install
 
-1. [Download `EssentialS3-OSD.exe`](https://github.com/andyy2024/EssentialS3-OSD/releases/latest/download/EssentialS3-OSD.exe) and put it in a permanent folder.
-2. Run it. Its icon appears in the tray; check the `^` area if you don't see it.
-3. Right-click the icon and choose **Start with Windows**.
+1. [Download `EssentialS3-OSD-Setup.exe`](https://github.com/andyy2024/EssentialS3-OSD/releases/latest/download/EssentialS3-OSD-Setup.exe) and open it.
+2. Choose the language, and whether to install it **for all users** (recommended, asks for admin permission) or only for you.
+3. When it finishes, the app's icon appears in the tray; check the `^` area if you don't see it.
 
-Windows may warn you the first time because the file isn't signed. You can also [build it yourself](#build-from-source).
+Windows may warn you because the file isn't signed: click **More info** → **Run anyway**. You can also
+[build it yourself](#build-from-source).
+
+- **Update**: run the new installer. Your settings are kept.
+- **Uninstall**: right-click the icon → **Uninstall...**, or Windows Settings → Apps → **Monitor Control Panel**.
+- **Start with Windows**: on by default. To turn it off, right-click the icon. When it's installed for all users, this
+  only changes your own profile.
 
 ## Use
 
@@ -81,7 +88,7 @@ Windows may warn you the first time because the file isn't signed. You can also 
 | --- | --- |
 | `Ctrl+Alt+S` | Switch to the other PC, or bring the screen back |
 | Left-click the icon | Open the controls |
-| Right-click the icon | Choose an input, open the settings or exit |
+| Right-click the icon | Choose an input, change the language, open the settings or exit |
 | Click the circle at the top right of the panel | Change the color, or choose light or dark |
 
 The icon is **blue** while the monitor shows this PC and **gray** while it shows the other one. Controls that the
@@ -100,6 +107,8 @@ apply the changes.
 | `LeftClick` | `panel` | `panel` opens the controls; `switch` switches right away. |
 | `Theme` | `auto` | `auto` (same as Windows), `light` or `dark`. |
 | `Color` | `Blue` | `Blue`, `Purple`, `Pink`, `Red`, `Orange` or `Green`. |
+| `Language` | `auto` | `auto` (the one chosen in the installer), `en` or `es`. |
+| `StartWithWindows` | `yes` | `yes` or `no`. Only used when the app is installed for all users. |
 | `ThisPcInput` | detected | The input this PC is connected to. |
 
 ### Input codes
@@ -121,13 +130,15 @@ apply the changes.
 
 ## Build from source
 
-It uses the C# compiler that comes with Windows, so there's nothing to install:
+The app is built with the C# compiler that comes with Windows, so there's nothing to install:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-The result is `dist\EssentialS3-OSD.exe`. Run it with `--panel` to open the controls right away.
+The result is `dist\EssentialS3-OSD.exe`. It runs from any folder, and `--panel` opens the controls right away.
+
+To build the installer too, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and add `-Installer` to that command.
 
 ## Contributing
 
