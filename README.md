@@ -1,27 +1,52 @@
 <div align="center">
 
-<img src="assets/icon.png" alt="Monitor Control Panel logo" width="128">
+<img src="assets/icon.png" alt="Monitor Control Panel logo" width="110">
 
 # Monitor Control Panel for Samsung Essential S3
 
+![Version](https://img.shields.io/badge/version-1.0.0-2563eb?style=flat-square)
+![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-2563eb?style=flat-square)
+[![License](https://img.shields.io/badge/license-MIT-2563eb?style=flat-square)](LICENSE)
+
 A small Windows app to control a **Samsung Essential S3 24" (LS24F320GANXZA)** monitor from the PC:<br>
 switch the screen between two PCs and change the picture settings without using the monitor's joystick.
-
-**Why?** Using the joystick is super annoying, so I figured I'd make this and open source it. To figure out how to talk to the monitor, we changed one option at a time in its menu and checked which hex code's value moved in the [monitor's DDC/CI interface](docs/monitor-findings.md). Now the app just sends those same codes from the PC to the Monitor itself.
-
-**Made for that monitor and only tested on it.** It could work on other monitors that support DDC/CI, but that isn't tested.
-
-![Version](https://img.shields.io/badge/version-1.0.0-2563eb)
-![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-2563eb)
-[![License](https://img.shields.io/badge/license-MIT-2563eb)](LICENSE)
 
 [**Download**](dist/EssentialS3-OSD.exe?raw=true) · [Compatibility](#compatibility) · [Settings](#settings) · [Monitor findings](docs/monitor-findings.md)
 
 <br>
 
-<img src="assets/demo.gif" alt="Picking a picture mode, moving the brightness slider and changing the panel's color" width="400">
+<img src="assets/demo.gif" alt="Tour of the panel: picture mode, brightness, advanced controls, monitor info and colors" width="360">
 
 </div>
+
+---
+<div align="center">
+  
+### Why, you may ask?
+
+*Doesn't the monitor already come with a joystick button on the back to launch a menu?*<br>
+**Yes**, but using the joystick is super annoying, plus the plastic buttons feel fragile.
+
+### How does it work?
+
+To figure out how to talk to the monitor, we changed one option at a time in its menu<br>
+and checked which hex code's value moved in the [monitor's DDC/CI interface](docs/monitor-findings.md). Now <br> 
+the app just sends those same codes from the PC to the Monitor itself.
+
+</div>
+
+<br>
+
+> [!IMPORTANT]
+> **Made for that monitor and only tested on it.**
+> It could work on other monitors that support DDC/CI, but that isn't tested.
+
+
+
+
+
+
+
 
 ## What it does
 
@@ -30,12 +55,6 @@ switch the screen between two PCs and change the picture settings without using 
 - Changes picture mode, brightness, contrast, sharpness, Eye Saver, color tone, white balance and screen ratio.
 - Detects which HDMI input the PC is plugged into.
 - It's a single file under 100 KB that doesn't need installing and doesn't use the network.
-
-<details>
-<summary>See the advanced controls</summary>
-<br>
-<img src="assets/panel-advanced.png" alt="White balance and screen ratio controls" width="300">
-</details>
 
 ## Compatibility
 
