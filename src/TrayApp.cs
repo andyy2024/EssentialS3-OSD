@@ -74,7 +74,7 @@ namespace EssentialS3Osd
             if (showPanel)
             {
                 var timer = new Timer { Interval = 300 };
-                timer.Tick += delegate { timer.Dispose(); ShowPanel(); };
+                timer.Tick += delegate { timer.Dispose(); panel.ShowNear(new Point(Screen.PrimaryScreen.WorkingArea.Right, Screen.PrimaryScreen.WorkingArea.Bottom)); };
                 timer.Start();
             }
 

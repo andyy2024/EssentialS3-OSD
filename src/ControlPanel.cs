@@ -44,6 +44,15 @@ namespace EssentialS3Osd
         [DllImport("user32.dll")]
         static extern IntPtr GetForegroundWindow();
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern IntPtr FindWindow(string className, string title);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct RECT { public int Left, Top, Right, Bottom; }
+
+        [DllImport("user32.dll")]
+        static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+
         /// <summary>One labelled control: name on the left, value/status on the right, the control below.</summary>
         class Row
         {
@@ -69,7 +78,10 @@ namespace EssentialS3Osd
         readonly Dropdown pictureMode;
         readonly Label[] infoNames = new Label[InfoNames.Length], infoValues = new Label[InfoNames.Length];
         bool advancedOpen, infoOpen; // only one of the two sections is open at a time, so the panel fits on screen
-        bool anchoredBottom = true;
+        // Position (see SetArea): the panel grows away from "edge", which is next to the cursor.
+        Rectangle screenArea;
+        int edge, mainLeft;
+        bool anchoredBottom = true, sideColumn, columnOnLeft;
         int readGeneration;
 
         public event EventHandler SwitchRequested;
@@ -194,71 +206,132 @@ namespace EssentialS3Osd
 
         int P(float v) { return (int)Math.Round(v * k); }
 
+        const int ColumnWidth = 320, Pad = 16, Inner = ColumnWidth - Pad * 2; // before DPI scaling
+
+        /// <summary>
+        /// Places every control. The open section goes below its title or, with <see cref="sideColumn"/>, in a second
+        /// column next to the main one.
+        /// </summary>
         void DoLayout()
         {
-            const int w = 320, pad = 16, inner = w - pad * 2;
-            title.Bounds = new Rectangle(P(pad), P(12), P(inner - 32), P(24));
-            themeDot.Bounds = new Rectangle(P(w - pad - 23), P(12), P(24), P(24));
-            status.Bounds = new Rectangle(P(pad), P(36), P(inner), P(20));
-            switchButton.Bounds = new Rectangle(P(pad), P(64), P(inner), P(36));
-            int y = 112;
+            int main = sideColumn && columnOnLeft ? ColumnWidth : 0;         // x of the main column
+            int side = sideColumn ? (columnOnLeft ? 0 : ColumnWidth) : main; // x of the open section
+            int sideBottom = 0;
+            title.Bounds = new Rectangle(P(main + Pad), P(12), P(Inner - 32), P(24));
+            themeDot.Bounds = new Rectangle(P(main + ColumnWidth - Pad - 23), P(12), P(24), P(24));
+            status.Bounds = new Rectangle(P(main + Pad), P(36), P(Inner), P(20));
+            switchButton.Bounds = new Rectangle(P(main + Pad), P(64), P(Inner), P(36));
 
+            int y = 112;
+            foreach (var r in rows) if (!r.Advanced) y = PlaceRow(r, main, y);
+
+            advancedToggle.Bounds = new Rectangle(P(main + Pad), P(y), P(Inner), P(24));
+            advancedToggle.Text = (advancedOpen ? "\u25BE  " : "\u25B8  ") + "Advanced: white balance, screen ratio";
+            y += 30;
+            int sy = sideColumn ? Pad : y;
             foreach (var r in rows)
             {
-                if (r.Advanced && r == rows.Find(x => x.Advanced))
-                {
-                    // The "Advanced" toggle sits right before the first advanced row.
-                    advancedToggle.Bounds = new Rectangle(P(pad), P(y), P(inner), P(24));
-                    advancedToggle.Text = (advancedOpen ? "▾  " : "▸  ") + "Advanced: white balance, screen ratio";
-                    y += 30;
-                }
-                bool visible = !r.Advanced || advancedOpen;
-                r.Name.Visible = r.Value.Visible = r.Control.Visible = visible;
-                if (!visible) continue;
-
-                r.Name.Bounds = new Rectangle(P(pad), P(y), P(inner / 2), P(20));
-                r.Value.Bounds = new Rectangle(P(pad + inner / 2), P(y), P(inner / 2), P(20));
-                y += 20;
-                if (r.Control is FlatSlider)
-                {
-                    r.Control.Bounds = new Rectangle(P(pad - 6), P(y), P(inner + 12), P(28));
-                    y += 34;
-                }
-                else
-                {
-                    r.Control.Bounds = new Rectangle(P(pad), P(y + 2), P(inner), P(32));
-                    y += 42;
-                }
+                if (!r.Advanced) continue;
+                r.Name.Visible = r.Value.Visible = r.Control.Visible = advancedOpen;
+                if (advancedOpen) sy = PlaceRow(r, side, sy);
             }
+            if (sideColumn) sideBottom = sy; else y = sy;
 
-            infoToggle.Bounds = new Rectangle(P(pad), P(y), P(inner), P(24));
+            infoToggle.Bounds = new Rectangle(P(main + Pad), P(y), P(Inner), P(24));
             infoToggle.Text = (infoOpen ? "\u25BE  " : "\u25B8  ") + "Monitor info";
             y += 28;
+            sy = sideColumn ? Pad : y;
             for (int i = 0; i < InfoNames.Length; i++)
             {
                 infoNames[i].Visible = infoValues[i].Visible = infoOpen;
                 if (!infoOpen) continue;
-                infoNames[i].Bounds = new Rectangle(P(pad), P(y), P(110), P(20));
-                infoValues[i].Bounds = new Rectangle(P(pad + 110), P(y), P(inner - 110), P(20));
-                y += 22;
+                infoNames[i].Bounds = new Rectangle(P(side + Pad), P(sy), P(110), P(20));
+                infoValues[i].Bounds = new Rectangle(P(side + Pad + 110), P(sy), P(Inner - 110), P(20));
+                sy += 22;
             }
+            if (sideColumn) sideBottom = Math.Max(sideBottom, sy); else y = sy;
 
-            hint.Bounds = new Rectangle(P(pad), P(y + 4), P(inner), P(20));
-            ClientSize = new Size(P(w), P(y + 34));
+            hint.Bounds = new Rectangle(P(main + Pad), P(y + 4), P(Inner), P(20));
+            ClientSize = new Size(P(sideColumn ? ColumnWidth * 2 : ColumnWidth), P(Math.Max(y + 34, sideBottom + 8)));
+            Invalidate();
+        }
+
+        /// <summary>Places one row at (<paramref name="x"/>, <paramref name="y"/>) and returns where the next one goes.</summary>
+        int PlaceRow(Row r, int x, int y)
+        {
+            r.Name.Bounds = new Rectangle(P(x + Pad), P(y), P(Inner / 2), P(20));
+            r.Value.Bounds = new Rectangle(P(x + Pad + Inner / 2), P(y), P(Inner / 2), P(20));
+            if (r.Control is FlatSlider)
+            {
+                r.Control.Bounds = new Rectangle(P(x + Pad - 6), P(y + 20), P(Inner + 12), P(28));
+                return y + 54;
+            }
+            r.Control.Bounds = new Rectangle(P(x + Pad), P(y + 22), P(Inner), P(32));
+            return y + 62;
+        }
+
+        /// <summary>Line between the two columns.</summary>
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (!sideColumn || theme == null) return;
+            using (var pen = new Pen(theme.Border)) e.Graphics.DrawLine(pen, P(ColumnWidth), P(Pad), P(ColumnWidth), Height - P(Pad));
         }
 
         void ToggleSection(bool advanced, bool info)
         {
-            int oldBottom = Bottom;
             advancedOpen = advanced;
             infoOpen = info;
-            SuspendLayout();
-            DoLayout();
-            ResumeLayout();
-            if (anchoredBottom) Top = oldBottom - Height;
-            var wa = Screen.FromControl(this).WorkingArea;
-            if (Top < wa.Top + P(12)) Top = wa.Top + P(12);
+            Arrange();
             if (infoOpen) LoadInfo();
+        }
+
+        /// <summary>
+        /// Remembers where the panel can go: between the edge of the screen and the cursor, without covering the taskbar.
+        /// </summary>
+        /// <param name="anchor">Where the user clicked.</param>
+        /// <param name="area">Usable part of the screen. It includes the taskbar when that hides automatically.</param>
+        /// <param name="taskbar">The taskbar if that's what was clicked, else empty.</param>
+        void SetArea(Point anchor, Rectangle area, Rectangle taskbar)
+        {
+            int m = P(12), gap = P(20); // the gap leaves the clicked icon visible
+            screenArea = Rectangle.Inflate(area, -m, -m);
+            anchoredBottom = anchor.Y > area.Top + area.Height / 2;
+            bool horizontal = taskbar.Width > taskbar.Height;
+            if (anchoredBottom)
+            {
+                edge = Math.Min(screenArea.Bottom, anchor.Y - gap);
+                if (horizontal) edge = Math.Min(edge, taskbar.Top - m);
+            }
+            else
+            {
+                edge = Math.Max(screenArea.Top, anchor.Y + gap);
+                if (horizontal) edge = Math.Max(edge, taskbar.Bottom + m);
+            }
+            int width = P(ColumnWidth);
+            mainLeft = Math.Max(screenArea.Left, Math.Min(anchor.X - width / 2, screenArea.Right - width));
+            columnOnLeft = mainLeft - width >= screenArea.Left;
+        }
+
+        /// <summary>Lays out and positions the panel. A section that doesn't fit in the height goes to the side.</summary>
+        void Arrange()
+        {
+            SuspendLayout();
+            sideColumn = false;
+            DoLayout();
+            int available = anchoredBottom ? edge - screenArea.Top : screenArea.Bottom - edge;
+            if ((advancedOpen || infoOpen) && Height > available && screenArea.Width >= P(ColumnWidth * 2))
+            {
+                sideColumn = true;
+                DoLayout();
+            }
+            ResumeLayout();
+            int x = sideColumn && columnOnLeft ? mainLeft - P(ColumnWidth) : mainLeft;
+            int y = anchoredBottom ? edge - Height : edge;
+            // Still too tall: use the whole screen, even if that covers the cursor.
+            x = Math.Max(screenArea.Left, Math.Min(x, screenArea.Right - Width));
+            y = Math.Max(screenArea.Top, Math.Min(y, screenArea.Bottom - Height));
+            Location = new Point(x, y);
         }
 
         /// <summary>Fills in "Monitor info". Read only when that section is open, since it never affects the controls.</summary>
@@ -326,17 +399,22 @@ namespace EssentialS3Osd
             try { DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int)); } catch (Exception) { }
         }
 
+        /// <summary>The taskbar, if it's at that point of the screen right now.</summary>
+        static Rectangle TaskbarAt(Point p)
+        {
+            RECT r;
+            if (!GetWindowRect(FindWindow("Shell_TrayWnd", null), out r)) return Rectangle.Empty;
+            var bar = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+            return bar.Contains(p) ? bar : Rectangle.Empty;
+        }
+
         /// <summary>Shows the panel next to the tray, near <paramref name="anchor"/> (the cursor).</summary>
         public void ShowNear(Point anchor)
         {
             ApplyTheme();
             hint.Text = "Tip: " + getSettings().Hotkey + " switches from anywhere";
-            var wa = Screen.FromPoint(anchor).WorkingArea;
-            int m = P(12);
-            anchoredBottom = anchor.Y > wa.Top + wa.Height / 2;
-            int x = Math.Max(wa.Left + m, Math.Min(anchor.X - Width / 2, wa.Right - Width - m));
-            int y = anchoredBottom ? wa.Bottom - Height - m : wa.Top + m;
-            Location = new Point(x, Math.Max(wa.Top + m, y));
+            SetArea(anchor, Screen.FromPoint(anchor).WorkingArea, TaskbarAt(anchor));
+            Arrange();
             Show();
             Activate();
             SetForegroundWindow(Handle);
